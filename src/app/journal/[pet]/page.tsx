@@ -42,6 +42,7 @@ export default async function JournalPage({params,searchParams}:{params:Promise<
     <a className="underline print:hidden" href={"/dashboard?pet="+pet}>Back to observations</a>
     <p className="label">Private journal</p>
     <h1 className="break-words">{profile.data.name}’s journal</h1>
+    <a className="btn btn-light print:hidden" href={"/passport/"+pet}>Behavior passport for caregivers</a>
     {snapshots.length>=2 ? <details className="border-y border-rule py-4">
       <summary className="cursor-pointer mb-4">Compare photos or video frames from two reports</summary>
       <CompareReports reports={snapshots}/>

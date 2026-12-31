@@ -267,6 +267,7 @@ function PetCard({ pet, onRefresh }: { pet: Pet; onRefresh: () => Promise<void> 
             View {pet.name}&rsquo;s analyses
           </Link>
           <Link className="text-sm underline" href={"/journal/"+pet.id}>Journal</Link>
+          <Link className="text-sm underline" href={"/passport/"+pet.id}>Passport</Link>
           <button
             type="button"
             onClick={() => setEditing(true)}
@@ -284,7 +285,7 @@ function PetCard({ pet, onRefresh }: { pet: Pet; onRefresh: () => Promise<void> 
             </button>
           ) : (
             <span className="flex items-center gap-2">
-              <span className="text-xs text-slate-soft">Delete this pet and its private notes? Reports will stay in your account.</span>
+              <span className="text-xs text-slate-soft">Delete this pet, notes and passport? Reports will stay in your account.</span>
               <button
                 type="button"
                 onClick={handleDelete}

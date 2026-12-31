@@ -94,6 +94,7 @@ export async function GET(req: NextRequest) {
     users30d,
     paidStarts,
     paidPdfs,
+    journals,passports,magnetInterest,
   ] = await Promise.all([
     svc
       .from("profiles")
@@ -110,6 +111,9 @@ export async function GET(req: NextRequest) {
     countRows(svc, "profiles", iso(30)),
     countRows(svc, "subscription_checkouts"),
     svc.from("pdf_orders").select("analysis_id",{head:true,count:"exact"}).not("paid_at","is",null).is("refunded_at",null),
+    countRows(svc,"pet_journal"),
+    countRows(svc,"behavior_passports"),
+    svc.from("behavior_passports").select("pet_id",{head:true,count:"exact"}).eq("magnet_interest",true),
   ]);
 
   if (pErr || aErr) {
@@ -192,6 +196,7 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     generated_at: new Date().toISOString(),
+    engagement:{journal_entries:journals,passports,interested_passports:magnetInterest.error?null:magnetInterest.count},
     users: {
       total: userCount,
       new_24h: users24h,
