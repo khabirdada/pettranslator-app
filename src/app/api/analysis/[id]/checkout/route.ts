@@ -1,3 +1,4 @@
+import { reviewedResult } from "@/lib/ai/guardrails";
 import { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -15,6 +16,8 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{id:string}>
     db.from("profiles").select("subscription_status,is_tester,tester_expires_at").eq("id",user.id).single(),
   ]);
   if (report.data?.result_json?.result_type!=="analysis") return new Response(null,{status:404});
+  const result = reviewedResult(report.data.result_json);
+  if (result.result_type !== "analysis" || result.refer_to_professional) return new Response(null,{status:409});
   const account = profile.data;
   if (profile.error || !account) return new Response(null,{status:503});
   if (account.subscription_status==="active" || (account.is_tester && (!account.tester_expires_at || Date.parse(account.tester_expires_at)>Date.now())))

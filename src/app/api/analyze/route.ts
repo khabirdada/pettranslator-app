@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
   const { data: profile } = await svc
     .from("profiles")
     .select(
-      "subscription_status, subscription_tier, is_tester, tester_expires_at, current_period_start",
+      "subscription_status, subscription_tier, is_tester, tester_expires_at, current_period_start, current_period_end",
     )
     .eq("id", user.id)
     .maybeSingle();
@@ -115,6 +115,7 @@ export async function POST(req: NextRequest) {
     isTester: profile?.is_tester ?? false,
     testerExpiresAt: profile?.tester_expires_at ?? null,
     currentPeriodStart: profile?.current_period_start ?? null,
+    currentPeriodEnd: profile?.current_period_end ?? null,
     subscriptionTier: profile?.subscription_tier ?? null,
   });
   if (!rl.allowed) {

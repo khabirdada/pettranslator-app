@@ -1,3 +1,4 @@
+import { reviewedResult } from "@/lib/ai/guardrails";
 import { ownsPdf } from "@/lib/pdf-order";
 // GET /api/analysis/[id]
 // Polled by the /analysis/[id] page while waiting for the worker to finish.
@@ -58,6 +59,14 @@ export async function GET(
 
   if (!data) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+
+  if (data.status === "complete" || data.status === "refused") {
+    data.result_json = reviewedResult(data.result_json);
+    if (data.result_json.result_type === "refusal") {
+      data.status = "refused";
+      data.refusal_code = data.result_json.refusal_code;
+    }
   }
 
   // PDF export gate: active subscription, tester or single purchase.

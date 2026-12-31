@@ -12,7 +12,8 @@ import { ownsPdf } from "@/lib/pdf-order";
 import { type NextRequest } from "next/server";
 import { renderToStream } from "@react-pdf/renderer";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { AnalysisPdf, type AnalysisOutput, type PetMeta } from "@/lib/pdf/analysis-pdf";
+import { reviewedResult } from "@/lib/ai/guardrails";
+import { AnalysisPdf, type PetMeta } from "@/lib/pdf/analysis-pdf";
 
 // Node runtime required — @react-pdf uses Buffer/streams that aren't
 // available on the Edge runtime.
@@ -87,7 +88,7 @@ export async function GET(
     return new Response("Analysis not complete", { status: 409 });
   }
 
-  const output = analysis.result_json as AnalysisOutput;
+  const output = reviewedResult(analysis.result_json);
   if (output.result_type !== "analysis") {
     // refused analyses don't get PDFs — nothing useful to print
     return new Response("Analysis was refused", { status: 422 });

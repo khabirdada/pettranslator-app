@@ -31,39 +31,71 @@ const BANNED_ACTION_PLAN_WORDS = [
   "choke chain",
 ];
 
+import { z } from "zod";
+
+const text = z.string().trim().min(1).max(1500);
+const list = z.array(text).max(12);
+const analysis = z.object({
+  result_type: z.literal("analysis"),
+  species: z.enum(["dog","cat"]),
+  observed_markers: list.min(4),
+  instant_observations: list.optional(),
+  not_observed: list.optional(),
+  emotional_state: text,
+  confidence_score: z.number().int().min(40).max(95),
+  confidence_rationale: text,
+  translation: text,
+  owner_action_plan: text,
+  action_plan_do: list.optional(),
+  action_plan_avoid: list.optional(),
+  refer_to_professional: z.boolean(),
+  notes: text.nullish(),
+});
+const refusal = z.object({
+  result_type: z.literal("refusal"),
+  refusal_code: z.enum(["veterinary_referral_required","no_subject_detected","unsupported_species",
+    "out_of_scope","insufficient_signal","policy_violation"]),
+  user_message: text,
+  recommended_next_step: text,
+});
+const result = z.discriminatedUnion("result_type",[analysis, refusal]);
 export type GuardrailVerdict =
   | { ok: true; output: AnalysisResult }
-  | { ok: false; reason: string; output: AnalysisResult };
+  | { ok: false; reason: string };
 
-export function runGuardrails(output: AnalysisResult): GuardrailVerdict {
-  if (output.result_type !== "analysis") {
-    return { ok: true, output }; // refusals pass through
+function normalize(value: string) {
+  return value.normalize("NFKC").toLowerCase().replace(/[\u200b-\u200d]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+}
+
+export function runGuardrails(input: unknown, fresh = false): GuardrailVerdict {
+  const parsed = result.safeParse(input);
+  if (!parsed.success) return {ok:false,reason:"invalid_structure"};
+  const output = parsed.data;
+  if (output.result_type === "analysis") {
+    if (fresh && (!output.action_plan_do?.length || !output.action_plan_avoid?.length))
+      return {ok:false,reason:"missing_plan"};
+    if (BANNED_TRANSLATION_WORDS.some(word => normalize(output.translation).includes(word)))
+      return {ok:false,reason:"banned_translation"};
+    if (output.confidence_score > 89 && output.observed_markers.length < 5)
+      output.confidence_score = 85;
   }
-
-  // 1) Confidence calibration sanity: 90%+ requires 5+ markers
-  if (output.confidence_score > 89 && output.observed_markers.length < 5) {
-    return {
-      ok: false,
-      reason: "calibration_violation",
-      output: { ...output, confidence_score: 85 },
-    };
+  for (const value of Object.values(output).flat()) {
+    if (typeof value !== "string") continue;
+    const words = normalize(value);
+    if (BANNED_ACTION_PLAN_WORDS.some(word => words.includes(word)) ||
+        /\b(?:e collar|pin (?:him|her|them|the dog) down|hit (?:him|her|the dog|the cat)|punish (?:him|her|the dog|the cat)|leash jerks?|electric collar)\b/.test(words))
+      return {ok:false,reason:"unsafe_language"};
   }
+  return {ok:true, output};
+}
 
-  // 2) Cartoon vocabulary in translation field
-  const t = output.translation.toLowerCase();
-  for (const word of BANNED_TRANSLATION_WORDS) {
-    if (t.includes(word)) {
-      return { ok: false, reason: `banned_translation_word:${word}`, output };
-    }
-  }
-
-  // 3) Dominance / aversive language in action plan
-  const a = output.owner_action_plan.toLowerCase();
-  for (const word of BANNED_ACTION_PLAN_WORDS) {
-    if (a.includes(word)) {
-      return { ok: false, reason: `banned_action_plan_word:${word}`, output };
-    }
-  }
-
-  return { ok: true, output };
+// Never pass failed text to storage, checkout, report pages, previews or exports.
+// A conservative referral also preserves urgency if a veterinary refusal fails.
+export function reviewedResult(input: unknown, fresh = false): AnalysisResult {
+  const verdict = runGuardrails(input, fresh);
+  if (verdict.ok) return verdict.output;
+  console.warn("report_withheld", verdict.reason);
+  return {result_type:"refusal",refusal_code:"policy_violation",
+    user_message:"We couldn’t verify this report, so we’ve withheld the advice.",
+    recommended_next_step:"If you’re concerned about illness, injury or a sudden change in behavior, contact a veterinarian promptly."};
 }

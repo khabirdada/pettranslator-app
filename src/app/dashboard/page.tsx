@@ -6,6 +6,9 @@
 //   - Preserved in the URL so users can bookmark "Buddy's dashboard"
 //     or share it (RLS still gates the underlying data)
 import Link from "next/link";
+import { reviewedResult } from "@/lib/ai/guardrails";
+import BillingButton from "@/components/BillingButton";
+import { allowanceWindow } from "@/lib/allowance";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 function categorize(state: string | undefined | null): "calm" | "alert" | "tense" | "other" {
@@ -56,15 +59,21 @@ export default async function DashboardPage({
     .eq("status","complete").gte("created_at",new Date(end-2*week).toISOString())
     .order("created_at",{ascending:false});
   if (petFilter) weeklyQuery = weeklyQuery.eq("pet_id",petFilter);
-  const [{ data: weekly }, { data: recent }, { data: petsRaw }] = await Promise.all([
+  const [{ data: weekly }, { data: recent }, { data: petsRaw }, { data: plan }] = await Promise.all([
     weeklyQuery,
     recentQuery,
     supabase
       .from("pet_profiles")
       .select("id, name, species, photo_path")
       .order("created_at", { ascending: true }),
+    supabase.from("profiles")
+      .select("subscription_status,subscription_tier,current_period_start,current_period_end,cancel_at_period_end,stripe_customer_id")
+      .eq("id",user?.id).maybeSingle(),
   ]);
 
+  for (const row of [...(weekly ?? []), ...(recent ?? [])]) {
+    if (row.result_json) row.result_json = reviewedResult(row.result_json);
+  }
   const pets: PetOption[] = petsRaw ?? [];
 
   // Mint short-lived signed URLs for the avatar chips. Same 15-min TTL
@@ -134,6 +143,19 @@ export default async function DashboardPage({
           Manage pets
         </Link>
       </div>
+
+      {plan?.stripe_customer_id && (
+        <section className="border-y border-rule py-5 mb-8 space-y-3">
+          <h2 className="text-xl">Billing</h2>
+          {plan.subscription_status === "active" && (
+            <p>{plan.subscription_tier === "pro" ? "Pro" : "Premium"} · {plan.cancel_at_period_end && plan.current_period_end
+              ? "Access ends " + new Date(plan.current_period_end).toUTCString()
+              : "Monthly allowance resets " + new Date(allowanceWindow(plan.current_period_start, plan.current_period_end).end).toUTCString()}</p>
+          )}
+          <BillingButton />
+          <p className="text-sm text-slate">You can update your card, view invoices or cancel in Stripe. If you cancel, you keep access through the paid period.</p>
+        </section>
+      )}
 
       {/* Pet filter strip — appears only when the user has pets. "All"
           resets the filter; each pet chip navigates to /dashboard?pet=id.

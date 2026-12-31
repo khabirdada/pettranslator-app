@@ -512,7 +512,7 @@ export default function AnalysisPage({
           </section>
 
           {/* ③ VET-READY PDF — quiet utility row. Hairline border + paper-light bg. */}
-          {!data.canExportPdf && <ReportOffer id={id} />}
+          {!r.refer_to_professional && !data.canExportPdf && <ReportOffer id={id} />}
           {data.canExportPdf && (
             <section className="pt-11 pb-11 border-t border-rule">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 bg-paper-light border border-rule px-6 sm:px-7 py-6">

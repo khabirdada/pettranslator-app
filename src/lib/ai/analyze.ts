@@ -5,7 +5,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { SYSTEM_PROMPT_V1, PROMPT_VERSION } from "./prompt";
 import { type AnalysisResult } from "./schema";
-import { runGuardrails } from "./guardrails";
+import { reviewedResult } from "./guardrails";
 
 export const ACTIVE_MODEL = "claude-sonnet-4-6";
 
@@ -248,22 +248,9 @@ export async function analyzeImage(opts: AnalyzeOpts): Promise<AnalyzeResponse> 
     const toolName = toolUse.name;
     const toolInput = toolUse.input as Record<string, unknown>;
 
-    let parsed: AnalysisResult;
-    if (toolName === "submit_analysis") {
-      parsed = { result_type: "analysis", ...toolInput } as AnalysisResult;
-    } else if (toolName === "submit_refusal") {
-      parsed = { result_type: "refusal", ...toolInput } as AnalysisResult;
-    } else {
-      console.error("unexpected_tool_name", toolName);
-      return { ok: false, error: `unexpected_tool: ${toolName}`, durationMs };
-    }
-
-    // Run post-output guardrails (regex checks per system_prompt_v1.md §5)
-    const verdict = runGuardrails(parsed);
-    if (!verdict.ok) {
-      console.error("guardrail_failure", verdict.reason);
-      // Still return the (possibly corrected) output so the user sees something
-    }
+    const kind = toolName === "submit_analysis" ? "analysis" : toolName === "submit_refusal" ? "refusal" : null;
+    if (!kind) return {ok:false,error:"unexpected_tool_name",durationMs};
+    const output = reviewedResult({ ...toolInput, result_type: kind }, true);
 
     const inputTokens = response.usage.input_tokens;
     const outputTokens = response.usage.output_tokens;
@@ -273,7 +260,7 @@ export async function analyzeImage(opts: AnalyzeOpts): Promise<AnalyzeResponse> 
 
     return {
       ok: true,
-      output: verdict.output,
+      output,
       model: ACTIVE_MODEL,
       prompt_version: PROMPT_VERSION,
       cost_usd: Number(cost.toFixed(6)),

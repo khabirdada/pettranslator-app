@@ -11,7 +11,7 @@ import { getStripe } from "@/lib/stripe";
 const APP_URL =
   process.env.NEXT_PUBLIC_APP_URL || "https://app.pettranslator.ai";
 
-export async function POST() {
+export async function POST(req: Request) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -20,6 +20,9 @@ export async function POST() {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
+  if (req.headers.get("origin") !== new URL(req.url).origin) {
+    return NextResponse.json({error:"invalid_origin"},{status:403});
+  }
   const svc = createServiceClient();
   const { data: profile } = await svc
     .from("profiles")
@@ -36,11 +39,23 @@ export async function POST() {
     );
   }
 
-  const stripe = getStripe();
-  const session = await stripe.billingPortal.sessions.create({
-    customer: profile.stripe_customer_id,
-    return_url: `${APP_URL}/dashboard`,
-  });
-
-  return NextResponse.json({ url: session.url });
+  try {
+    const stripe = getStripe();
+    const customer = await stripe.customers.retrieve(profile.stripe_customer_id);
+    if (customer.deleted || customer.metadata.supabase_user_id !== user.id) {
+      return NextResponse.json({error:"customer_mismatch"},{status:403});
+    }
+    const configs = await stripe.billingPortal.configurations.list({active:true,limit:100});
+    const portal = configs.data.find(c => c.metadata?.purpose === "pettranslator_billing_v1"
+      && c.features.subscription_cancel.enabled && c.features.subscription_cancel.mode === "at_period_end");
+    if (!portal) throw Error("portal_unavailable");
+    const session = await stripe.billingPortal.sessions.create({
+      configuration: portal.id,
+      customer: customer.id,
+      return_url: `${APP_URL}/dashboard`,
+    });
+    return NextResponse.json({ url: session.url },{headers:{"Cache-Control":"private, no-store"}});
+  } catch {
+    return NextResponse.json({error:"billing_unavailable"},{status:503});
+  }
 }

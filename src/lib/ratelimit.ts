@@ -2,9 +2,7 @@
 //
 // Pricing model locked June 2026:
 //   FREE     — 3 analyses lifetime (no reset).
-//   PREMIUM  — 30 analyses per billing period (counted from
-//              profiles.current_period_start), with a 10-per-day soft
-//              safety ceiling on top to prevent single-day cost spikes.
+//   PAID     — monthly allowance even with annual billing, plus a daily cap.
 //   TESTER   — is_tester=true flag (set via grant_tester_access SQL helper)
 //              bypasses per-user caps. Used for influencer / vet / QA outreach.
 //   GLOBAL   — 2,000/day site-wide ceiling applies to EVERYONE including
@@ -26,8 +24,8 @@ import { createServiceClient } from "@/lib/supabase/server";
 
 // Caps (locked pricing, June 2026 + Pro tier added)
 //   Free     — 3 lifetime
-//   Premium  — 30 / billing-period ($4.99/mo or $39.99/yr)
-//   Pro      — 75 / billing-period ($9.99/mo)
+//   Premium  — 30 / month ($4.99/mo or $39.99/yr)
+//   Pro      — 75 / month ($9.99/mo)
 //   Tester   — bypass per-user caps, global ceiling still applies
 //   Global   — 2,000 / day site-wide (everyone)
 //
@@ -46,18 +44,15 @@ export const FREE_MAX_PETS = 1;
 export const PREMIUM_MAX_PETS = 5;
 export const PRO_MAX_PETS = 15;
 
-// 30 days = one billing "month" for fallback when current_period_start is
-// missing (e.g. legacy active subs that pre-date the column).
-const FALLBACK_PERIOD_MS = 30 * 24 * 60 * 60 * 1000;
+import { allowanceWindow } from "./allowance";
 
 export type RateLimitOptions = {
   /** profiles.is_tester */
   isTester?: boolean;
   /** profiles.tester_expires_at — null/undefined means permanent. */
   testerExpiresAt?: string | null;
-  /** profiles.current_period_start — ISO string. Set by billing webhook
-   *  on each renewal. Fallback: 30 days ago if missing. */
   currentPeriodStart?: string | null;
+  currentPeriodEnd?: string | null;
   /** profiles.subscription_tier — 'free' | 'premium' | 'pro'. Only consulted
    *  when subscription_status === 'active'; otherwise the cap is 'free'. */
   subscriptionTier?: "free" | "premium" | "pro" | null;
@@ -117,25 +112,6 @@ function startOfTodayUtcISO(): string {
 }
 
 /**
- * Returns the ISO timestamp when a billing period ends — exactly 30 days
- * after the supplied current_period_start. Used to render "Resets [date]"
- * in 402 responses.
- */
-function periodEndISO(periodStart: string): string {
-  const start = new Date(periodStart).getTime();
-  return new Date(start + FALLBACK_PERIOD_MS).toISOString();
-}
-
-/**
- * Resolves the effective period_start: provided value, or 30 days ago as a
- * fallback for accounts that became Premium before this column existed.
- */
-function resolvePeriodStart(provided?: string | null): string {
-  if (provided) return provided;
-  return new Date(Date.now() - FALLBACK_PERIOD_MS).toISOString();
-}
-
-/**
  * True when the profile has an active tester flag (not expired).
  */
 function isActiveTester(opts?: RateLimitOptions): boolean {
@@ -186,16 +162,17 @@ export async function checkRateLimit(
 
   // ─── 2. Paid tier checks (Premium or Pro) ─────────────────────────────────
   if (tier === "premium" || tier === "pro") {
-    const periodStart = resolvePeriodStart(options?.currentPeriodStart);
+    const window = allowanceWindow(options?.currentPeriodStart, options?.currentPeriodEnd);
     const monthlyCap = tier === "pro" ? PRO_MONTHLY_LIMIT : PREMIUM_MONTHLY_LIMIT;
     const dailyCeiling = tier === "pro" ? PRO_DAILY_SAFETY_CEILING : PREMIUM_DAILY_SAFETY_CEILING;
 
-    // 2a. Period cap (Premium 30 / Pro 75 since current_period_start)
+    // Monthly cap, including annual subscribers.
     const { count: periodCount, error: periodErr } = await svc
       .from("analyses")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
-      .gte("created_at", periodStart)
+      .gte("created_at", window.start)
+      .lt("created_at", window.end)
       .in("status", ["processing", "complete", "refused"]);
 
     if (periodErr) {
@@ -211,8 +188,8 @@ export async function checkRateLimit(
         currentCount: usedThisPeriod,
         cap: monthlyCap,
         tier,
-        resetsAt: periodEndISO(periodStart),
-        message: `You've used all ${monthlyCap} analyses this period. Your quota resets on the next billing renewal.`,
+        resetsAt: window.end,
+        message: `You've used all ${monthlyCap} analyses this month. Your next allowance starts ${new Date(window.end).toUTCString()}.`,
       };
     }
 
