@@ -1,5 +1,6 @@
 import { createServiceClient } from "@/lib/supabase/server";
 import { deliverStage } from "@/lib/email/deliver";
+import { sendCheckins } from "@/lib/email/checkins";
 
 export const maxDuration = 60;
 export async function GET(req: Request) {
@@ -10,6 +11,7 @@ export async function GET(req: Request) {
   const db = createServiceClient();
   let sent = 0, failed = 0, remaining = 50;
   const now = Date.now();
+  const checkins = await sendCheckins();
   // Descending order prevents sending several stages in the same run.
   for (const stage of [4,3,2,1] as const) {
     if (!remaining) break;
@@ -26,5 +28,5 @@ export async function GET(req: Request) {
       }));
     }
   }
-  return Response.json({sent,failed},{status: failed ? 502 : 200});
+  return Response.json({sent,failed,checkins},{status: failed || checkins.failed ? 502 : 200});
 }

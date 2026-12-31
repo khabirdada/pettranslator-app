@@ -445,6 +445,7 @@ export default function AnalysisPage({
           </div>
         </div>
         <p className="text-sm text-slate mt-4">Confidence is an estimate based on visible cues, not a measure of accuracy or a diagnosis.</p>
+        {data.pet && <Link className="btn btn-light mt-5" href={"/journal/"+data.pet.id+"?report="+id}>Add a check-in for {data.pet.name}</Link>}
         {!data.pet && <AttachPet id={id} species={r.species} />}
       </header>
 

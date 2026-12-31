@@ -223,7 +223,13 @@ export default async function DashboardPage({
         </div>
       )}
 
-      {weekly && <section className="mb-8 rounded-2xl border border-rule p-5 bg-paper-light">
+      {pets.length > 0 && <section className="mb-8 space-y-3">
+        <h2 className="text-2xl">Private journal</h2>
+        <p className="text-sm">Add a note or check in without using an analysis.</p>
+        <div className="flex gap-3 flex-wrap">{(activePet ? [activePet] : pets).map(p=>
+          <Link key={p.id} href={"/journal/"+p.id} className="btn btn-light">{p.name}’s journal</Link>)}</div>
+      </section>}
+      {weekly && weekly.length>0 && <section className="mb-8 rounded-2xl border border-rule p-5 bg-paper-light">
         <h2 className="text-xl mb-4">{activePet ? activePet.name + " · " : ""}Weekly check-in</h2>
         <div className="grid sm:grid-cols-2 gap-4">
           {["Last 7 days","Previous 7 days"].map((label,index)=>{
