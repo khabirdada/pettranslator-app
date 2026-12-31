@@ -1,4 +1,6 @@
 import { QRCodeSVG } from "qrcode.react";
+import Image from "next/image";
+import { useState } from "react";
 
 export const fields = {
   greeting: "How to greet me",
@@ -19,7 +21,15 @@ function Paw() {
   </svg>;
 }
 
-function Portrait({cat}:{cat:boolean}) {
+function Portrait({cat,photoUrl,name}:{cat:boolean;photoUrl?:string|null;name:string}) {
+  const [failed, setFailed] = useState(false);
+  if (photoUrl && !failed) {
+    return <div className="pc-art pc-photo">
+      <Image src={photoUrl} alt={name} width={512} height={512} unoptimized
+        loading="eager" referrerPolicy="no-referrer" onError={()=>setFailed(true)} />
+      <span aria-hidden="true"><Paw/></span>
+    </div>;
+  }
   return <svg className="pc-art" viewBox="0 0 260 208" aria-hidden="true">
     <circle cx="134" cy="124" r="105" fill="#ffcf89"/>
     <circle cx="134" cy="124" r="98" fill="none" stroke="#fff4d8" strokeDasharray="2 5" strokeWidth="2"/>
@@ -78,8 +88,8 @@ function CueIcon({cue}:{cue:Cue}) {
   </svg>;
 }
 
-export default function PassportCard({card,species,url,expires}:{
-  card:Details; species:string; url?:string; expires?:string|null;
+export default function PassportCard({card,species,photoUrl,url,expires}:{
+  card:Details; species:string; photoUrl?:string|null; url?:string; expires?:string|null;
 }) {
   const length = Array.from(card.display_name).length;
   const nameSize = length > 8 ? "pc-long" : length > 5 ? "pc-medium" : "";
@@ -90,7 +100,7 @@ export default function PassportCard({card,species,url,expires}:{
     </div>
     <header className="pc-hero">
       <h1 className={nameSize}><i>Meet </i>{card.display_name}</h1>
-      <Portrait cat={species==="cat"}/>
+      <Portrait key={photoUrl} cat={species==="cat"} photoUrl={photoUrl} name={card.display_name}/>
     </header>
     <div className="pc-notes">
       {(Object.keys(fields) as Cue[]).map(key=>card[key] && <section key={key} className={"pc-cue pc-"+key}>

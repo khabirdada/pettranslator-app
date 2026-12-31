@@ -61,6 +61,37 @@
   margin-bottom: .12em;
 }
 .pc-art { width: 45%; max-width: 254px; align-self: end; flex-shrink: 0; }
+.pc-photo {
+  position: relative;
+  aspect-ratio: 260 / 208;
+  align-self: center;
+}
+.pc-photo img {
+  position: absolute;
+  inset: 7.5% 16%;
+  width: 68%;
+  height: 85%;
+  object-fit: cover;
+  border: clamp(3px, .75cqw, 5px) solid #fffef9;
+  border-radius: 50%;
+  outline: 1px solid #d9b680;
+  box-shadow: 0 4px 12px #6135111a;
+}
+.pc-photo span {
+  position: absolute;
+  right: 18%;
+  bottom: 9%;
+  width: 18%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: var(--forest);
+  color: #ffcf89;
+  border: 2px solid #fffef9;
+  border-radius: 50%;
+  transform: rotate(12deg);
+}
+.pc-photo svg { width: 58%; height: auto; }
 .pc-notes { padding: 6px var(--gutter); }
 .pc-cue {
   display: grid;

@@ -4,7 +4,7 @@ import {useState} from "react";
 import {track} from "@/lib/track";
 
 type Card=Record<keyof typeof fields,string>&{display_name:string;updated_at:string;expires_at:string|null;magnet_interest:boolean};
-export default function Passport({pet,name,species,saved}:{pet:string;name:string;species:string;saved:Card|null}) {
+export default function Passport({pet,name,species,photoUrl,saved}:{pet:string;name:string;species:string;photoUrl:string|null;saved:Card|null}) {
   const [editing,setEditing]=useState(!saved);
   const [url,setUrl]=useState("");
   const [expires,setExpires]=useState(saved?.expires_at??null);
@@ -40,7 +40,7 @@ export default function Passport({pet,name,species,saved}:{pet:string;name:strin
     }}>
       <p className="label">Behavior passport · Owner instructions</p>
       <h1>Meet {name}</h1>
-      <p>What should a sitter know? Keep addresses, door codes, medical details and contact information off this card. Your journal, photos and reports stay private.</p>
+      <p>What should a sitter know? Keep addresses, door codes, medical details and contact information off this card. Your pet’s profile photo appears on your printable copy. Caregiver links show only the name and notes.</p>
       <label className="block">Name on card<input name="display_name" className="input mt-1" required maxLength={40} defaultValue={saved?.display_name??name}/></label>
       {(Object.keys(fields) as (keyof typeof fields)[]).map(key=><label className="block" key={key}>{fields[key]}{key==="avoid"?" (optional)":""}
         <textarea className="input mt-1" name={key} maxLength={140} required={key!=="avoid"} rows={2} defaultValue={saved?.[key]}/>
@@ -49,7 +49,7 @@ export default function Passport({pet,name,species,saved}:{pet:string;name:strin
       <button className="btn" disabled={busy}>Save privately</button>{" "}
       {saved && <button className="btn btn-light" type="button" onClick={()=>setEditing(false)}>Cancel</button>}
     </form> : saved && <>
-      <PassportCard card={saved} species={species} url={url} expires={expires} />
+      <PassportCard card={saved} species={species} photoUrl={photoUrl} url={url} expires={expires} />
       <div className="flex items-center gap-3 flex-wrap print:hidden">
         <button className="btn" onClick={()=>window.print()}>Print passport</button>
         <button className="btn btn-light" onClick={()=>setEditing(true)} disabled={busy}>Edit card</button>
@@ -57,7 +57,7 @@ export default function Passport({pet,name,species,saved}:{pet:string;name:strin
       </div>
       <section className="space-y-3 py-5 border-y border-rule print:hidden">
         <h2 className="text-2xl">Share with a caregiver</h2>
-        <p>Anyone with the link or QR code can read this card for seven days. Only share it with someone you trust. A new link replaces the previous one. Revoking access can’t remove printed or saved copies.</p>
+        <p>Anyone with the link or QR code can see the name and notes for seven days, without the photo. Only share it with someone you trust. A new link replaces the previous one. Revoking access can’t remove printed or saved copies.</p>
         {expires && <p>Last link expiry: {new Date(expires).toUTCString()}</p>}
         {url && <div className="space-y-2">
           <input className="input" aria-label="Caregiver link" readOnly value={url} onFocus={e=>e.target.select()}/>
