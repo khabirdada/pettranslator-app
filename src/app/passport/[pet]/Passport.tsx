@@ -1,11 +1,10 @@
 "use client";
-import {QRCodeSVG} from "qrcode.react";
+import PassportCard, {fields} from "@/components/PassportCard";
 import {useState} from "react";
 import {track} from "@/lib/track";
 
-const fields={greeting:"How to greet me",pause:"When I need space",settle:"What helps me settle",avoid:"Please avoid"};
 type Card=Record<keyof typeof fields,string>&{display_name:string;updated_at:string;expires_at:string|null;magnet_interest:boolean};
-export default function Passport({pet,name,saved}:{pet:string;name:string;saved:Card|null}) {
+export default function Passport({pet,name,species,saved}:{pet:string;name:string;species:string;saved:Card|null}) {
   const [editing,setEditing]=useState(!saved);
   const [url,setUrl]=useState("");
   const [expires,setExpires]=useState(saved?.expires_at??null);
@@ -35,11 +34,11 @@ export default function Passport({pet,name,saved}:{pet:string;name:string;saved:
     finally {setBusy(false);}
   }
   return <div className="space-y-5 break-words">
-    <p className="label">Behavior passport · Owner instructions</p>
     {editing ? <form className="space-y-4" onSubmit={e=>{
       e.preventDefault();
       change("save",{card:Object.fromEntries(new FormData(e.currentTarget))});
     }}>
+      <p className="label">Behavior passport · Owner instructions</p>
       <h1>Meet {name}</h1>
       <p>What should a sitter know? Keep addresses, door codes, medical details and contact information off this card. Your journal, photos and reports stay private.</p>
       <label className="block">Name on card<input name="display_name" className="input mt-1" required maxLength={40} defaultValue={saved?.display_name??name}/></label>
@@ -50,20 +49,11 @@ export default function Passport({pet,name,saved}:{pet:string;name:string;saved:
       <button className="btn" disabled={busy}>Save privately</button>{" "}
       {saved && <button className="btn btn-light" type="button" onClick={()=>setEditing(false)}>Cancel</button>}
     </form> : saved && <>
-      <article className="bg-paper-light border border-rule p-6 sm:p-8 rounded-2xl space-y-5">
-        <h1>Meet <em className="text-terra">{saved.display_name}</em></h1>
-        {(Object.keys(fields) as (keyof typeof fields)[]).map(key=>saved[key] && <section key={key}>
-          <h2 className="text-2xl">{fields[key]}</h2><p>{saved[key]}</p>
-        </section>)}
-        {url && <div className="text-center">
-          <QRCodeSVG value={url} size={176} marginSize={4} className="mx-auto" title="Scan to view this passport"/>
-          <p className="text-sm">Link expires {new Date(expires!).toUTCString()}</p>
-        </div>}
-      </article>
-      <div className="flex gap-4 flex-wrap print:hidden">
-        <button className="underline" onClick={()=>setEditing(true)} disabled={busy}>Edit card</button>
-        <button className="underline" onClick={()=>window.print()}>Print</button>
-        <button className="underline" disabled={busy} onClick={()=>{if(confirm("Delete this passport and revoke its link?")) change("delete");}}>Delete card</button>
+      <PassportCard card={saved} species={species} url={url} expires={expires} />
+      <div className="flex items-center gap-3 flex-wrap print:hidden">
+        <button className="btn" onClick={()=>window.print()}>Print passport</button>
+        <button className="btn btn-light" onClick={()=>setEditing(true)} disabled={busy}>Edit card</button>
+        <button className="ml-auto text-sm underline" disabled={busy} onClick={()=>{if(confirm("Delete this passport and revoke its link?")) change("delete");}}>Delete card</button>
       </div>
       <section className="space-y-3 py-5 border-y border-rule print:hidden">
         <h2 className="text-2xl">Share with a caregiver</h2>
@@ -87,6 +77,6 @@ export default function Passport({pet,name,saved}:{pet:string;name:string;saved:
         <button className="underline" disabled={busy} onClick={()=>change("interest",{interested:!interest})}>{interest?"Remove my interest":"I’d be interested"}</button>
       </section>
     </>}
-    <p role="status">{message}</p>
+    <p className="print:hidden" role="status">{message}</p>
   </div>;
 }
