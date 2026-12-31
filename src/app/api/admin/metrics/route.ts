@@ -196,6 +196,11 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     generated_at: new Date().toISOString(),
+    email_ready: {
+      smtp2go: Boolean(process.env.SMTP2GO_API_KEY?.trim()),
+      unsubscribe: (process.env.EMAIL_UNSUBSCRIBE_SECRET?.length ?? 0) >= 24,
+      schedule: Boolean(process.env.CRON_SECRET),
+    },
     engagement:{journal_entries:journals,passports,interested_passports:magnetInterest.error?null:magnetInterest.count},
     users: {
       total: userCount,

@@ -132,7 +132,7 @@ export default async function DashboardPage({
       </h1>
       <p className="text-slate mb-10 max-w-prose">
         Signed in as <strong className="text-ink">{user?.email}</strong>.
-        Each upload becomes another entry in your pet&apos;s behavioral journal.
+        Link a report to your pet to keep a private journal and compare observations.
       </p>
 
       <div className="flex flex-col sm:flex-row gap-3 mb-8">
@@ -144,6 +144,11 @@ export default async function DashboardPage({
         </Link>
       </div>
 
+      {pets.length===0 && <aside className="mb-8 rounded-xl bg-paper-light border border-rule p-5 space-y-3">
+        <h2 className="text-2xl">Start a private journal</h2>
+        <p>Save a pet to add notes, compare reports and write a printable introduction for a sitter. You don’t need a new photo.</p>
+        <Link href="/pets" className="underline">Add your first pet</Link>
+      </aside>}
       {plan?.stripe_customer_id && (
         <section className="border-y border-rule py-5 mb-8 space-y-3">
           <h2 className="text-xl">Billing</h2>

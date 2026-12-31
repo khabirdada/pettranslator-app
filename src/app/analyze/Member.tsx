@@ -267,8 +267,7 @@ export default function AnalyzePage() {
       <p className="text-slate mb-8 max-w-prose">
         Upload a clear photo or a short video (≤{MAX_VIDEO_DURATION_SEC}s) of
         your dog or cat. For video we extract {VIDEO_FRAME_COUNT} frames in your
-        browser and analyze them as a temporal sequence — your file never leaves
-        your device unless you submit.
+        browser. When you submit, we analyze those frames in order, without audio.
       </p>
 
       {/* Best-results checklist — improves output quality before the user uploads */}

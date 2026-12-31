@@ -103,204 +103,39 @@ function headline(text: string, emphasis?: string): string {
   </h1>`;
 }
 
-// ============================================================================
-// EMAIL 1 — Welcome (fires instantly on first sign-in)
-// Intent: get them to complete their first analysis TODAY.
-// ============================================================================
-export function welcomeEmail(ctx: EmailContext): EmailPayload {
-  const body = `
-    ${headline("Welcome to", "PetTranslator.ai.")}
-    <p style="margin:0 0 16px 0;">
-      Start with a moment you’re curious about. A clear photo can help you notice what your dog or cat is doing with their ears, tail and posture. The report separates what’s visible from what it might mean. It isn’t a diagnosis.
-    </p>
-    <p style="margin:0 0 20px 0;">
-      Your free tier includes three full analyses, lifetime. Same AI
-      model as our paid plans, no watermark on the report, no locked
-      sections. Start with the pet you're most curious about.
-    </p>
-    ${primaryButton("Run your first analysis →", `${BASE}/analyze`)}
-    <p style="margin:0 0 8px 0;color:${BRAND.slate};font-size:14px;">
-      One tip before you upload — the AI reads best when eyes, ears, and
-      full body are visible in natural light. Blurry or heavily backlit
-      photos come back with lower confidence scores.
-    </p>
-  `;
-  const text = `Welcome to PetTranslator.ai.
-
-Start with a moment you’re curious about. A clear photo can help you notice what your dog or cat is doing with their ears, tail and posture. The report separates what’s visible from what it might mean. It isn’t a diagnosis.
-
-Your free tier includes three full analyses, lifetime. Same AI model as our paid plans, no watermark on the report, no locked sections.
-
-Run your first analysis: ${BASE}/analyze
-
-One tip: the AI reads best when eyes, ears, and full body are visible in natural light. Blurry or heavily backlit photos come back with lower confidence scores.
-
-—
-Unsubscribe: ${ctx.unsubscribeUrl}
-`;
-  return {
-    subject: "Welcome to PetTranslator.ai · one photo, one report",
-    html: wrapHtml(body, ctx),
-    text,
-  };
+function lesson(ctx:EmailContext, subject:string, heading:string, paragraphs:string[], label:string, path:string):EmailPayload {
+  const href=BASE+path;
+  const body=headline(heading)+paragraphs.map(p=>`<p style="margin:0 0 16px 0;">${p}</p>`).join("")+primaryButton(label,href);
+  return {subject,html:wrapHtml(body,ctx),text:[heading,...paragraphs,label+": "+href,"Unsubscribe: "+ctx.unsubscribeUrl].join("\n\n")};
 }
 
-// ============================================================================
-// EMAIL 2 — Day 3: The three most-missed body-language signals
-// Intent: educational value + soft product nudge. Doesn't sell anything.
-// ============================================================================
-export function daythreeEmail(ctx: EmailContext): EmailPayload {
-  const body = `
-    ${headline("The three most-", "missed signals.")}
-    <p style="margin:0 0 16px 0;">
-      In our first year of pilot analyses, three body-language signals
-      showed up over and over as the ones owners misread most:
-    </p>
-    <ol style="margin:0 0 20px 0;padding-left:20px;line-height:1.75;">
-      <li><strong>Whale eye.</strong> Sclera visible at the medial
-      corner of the eye. Usually read as "cute" — it's actually low-
-      grade vigilance the dog wants relieved.</li>
-      <li><strong>Slow tail wag at spine height.</strong> Not friendly.
-      Not universally — a wag is arousal, not affect. Height, speed,
-      and tension of the base carry the read.</li>
-      <li><strong>Cat sitting with back turned.</strong> Often
-      interpreted as ignoring. In secure cats, it's trust — they've
-      picked you as the direction they don't need to monitor.</li>
-    </ol>
-    <p style="margin:0 0 20px 0;">
-      Any of these familiar? Upload a photo and see what the AI reads
-      — the observed markers are shown before the interpretation so
-      you can double-check the logic.
-    </p>
-    ${primaryButton("Analyze a photo →", `${BASE}/analyze`)}
-  `;
-  const text = `The three most-missed signals.
-
-In our first year of pilot analyses, three body-language signals showed up over and over as the ones owners misread most:
-
-1. WHALE EYE. Sclera visible at the medial corner of the eye. Usually read as "cute" — it's actually low-grade vigilance the dog wants relieved.
-
-2. SLOW TAIL WAG AT SPINE HEIGHT. Not friendly. A wag is arousal, not affect. Height, speed, and tension of the base carry the read.
-
-3. CAT SITTING WITH BACK TURNED. Often interpreted as ignoring. In secure cats, it's trust — they've picked you as the direction they don't need to monitor.
-
-Any of these familiar? Upload a photo and see what the AI reads — the observed markers are shown before the interpretation so you can double-check the logic.
-
-Analyze a photo: ${BASE}/analyze
-
-—
-Unsubscribe: ${ctx.unsubscribeUrl}
-`;
-  return {
-    subject: "The three most-missed body-language signals",
-    html: wrapHtml(body, ctx),
-    text,
-  };
+export function welcomeEmail(ctx:EmailContext) {
+  return lesson(ctx,"Welcome to PetTranslator.ai","What caught your eye?",[
+    "Start with a clear photo or a short clip of one dog or cat. The report separates what’s visible from what it might mean. It isn’t a diagnosis.",
+    "Your account includes three free analyses. If you chose to save a guest report, confirm it in the original browser within 30 minutes. It won’t use one of those three.",
+  ],"Analyze a photo or video","/analyze");
 }
 
-// ============================================================================
-// EMAIL 3 — Day 7: Ready for the second read
-// Intent: nudge the second analysis. Free tier caps at 3 lifetime.
-// ============================================================================
-export function daySevenEmail(ctx: EmailContext): EmailPayload {
-  const body = `
-    ${headline("Ready for", "the second read?")}
-    <p style="margin:0 0 16px 0;">
-      A single analysis is a snapshot. Two or three, over different
-      contexts, is where the pattern starts to appear — is the whale
-      eye happening near strangers, or near food, or near a specific
-      dog on the same walk?
-    </p>
-    <p style="margin:0 0 20px 0;">
-      Your free tier has two more analyses left. If your pet gives you
-      the same look twice in the next week, that's the moment to
-      upload the second frame.
-    </p>
-    ${primaryButton("Upload the next one →", `${BASE}/analyze`)}
-    <p style="margin:0;color:${BRAND.slate};font-size:14px;">
-      A behavioral pattern is more useful than a single interpretation.
-      This is why real behaviorists ask for multiple video clips before
-      writing a report — you're doing the same thing, one frame at a
-      time.
-    </p>
-  `;
-  const text = `Ready for the second read?
-
-A single analysis is a snapshot. Two or three, over different contexts, is where the pattern starts to appear — is the whale eye happening near strangers, or near food, or near a specific dog on the same walk?
-
-Your free tier has two more analyses left. If your pet gives you the same look twice in the next week, that's the moment to upload the second frame.
-
-Upload the next one: ${BASE}/analyze
-
-A behavioral pattern is more useful than a single interpretation. This is why real behaviorists ask for multiple video clips before writing a report — you're doing the same thing, one frame at a time.
-
-—
-Unsubscribe: ${ctx.unsubscribeUrl}
-`;
-  return {
-    subject: "Ready for your pet's second read?",
-    html: wrapHtml(body, ctx),
-    text,
-  };
+export function daythreeEmail(ctx:EmailContext) {
+  return lesson(ctx,"What happened just before?","Add the detail a photo can’t show",[
+    "A photo might show your dog looking toward the door. It won’t tell you that the doorbell rang a moment earlier.",
+    "Open a saved report and link it to your pet. Use the private journal to note what happened before and after. You don’t need another upload.",
+  ],"Open my dashboard","/dashboard");
 }
 
-// ============================================================================
-// EMAIL 4 — Day 14: Behavioral journal (Premium nudge)
-// Intent: final email in the sequence. Frames Premium as "a journal,"
-// not "an upgrade." Ends the drip regardless of whether they convert.
-// ============================================================================
-export function dayFourteenEmail(ctx: EmailContext): EmailPayload {
-  const body = `
-    ${headline("A behavioral", "journal, for your pet.")}
-    <p style="margin:0 0 16px 0;">
-      This is the last email in your onboarding sequence — regardless
-      of what you decide, we'll go quiet after this.
-    </p>
-    <p style="margin:0 0 16px 0;">
-      Two weeks in, most owners who stay past the free tier stay for
-      one reason: they've started using PetTranslator as a
-      <em style="font-style:italic;color:${BRAND.terra};">behavioral
-      journal</em>. Upload a photo whenever your pet does something
-      you're not sure about — a month later you can scroll back through
-      the history and see which behaviors trended up, which trended
-      down, and what changed in the environment when they did.
-    </p>
-    <p style="margin:0 0 20px 0;">
-      Premium ($4.99/mo or $39.99/yr) unlocks 30 analyses per month
-      and the vet-ready PDF export. Pro ($9.99/mo or $79.99/yr) adds
-      up to 15 pet profiles and priority queue. Free tier stays free
-      forever if that's all you need.
-    </p>
-    ${primaryButton("See the three plans →", `${SITE}/pricing`)}
-    <p style="margin:0;color:${BRAND.slate};font-size:14px;">
-      Thanks for trying it. Reply to this email with the biggest
-      question you still have about your pet's behavior — I read
-      every reply personally.
-    </p>
-    <p style="margin:16px 0 0 0;color:${BRAND.slate};font-size:14px;">— Khabir, founder</p>
-  `;
-  const text = `A behavioral journal, for your pet.
+export function daySevenEmail(ctx:EmailContext) {
+  return lesson(ctx,"How did the next encounter go?","Compare two moments",[
+    "If you’ve noticed the same situation again, what changed? Even a note that it didn’t happen again can help you remember the week.",
+    "You can compare two reports linked to the same pet in your journal. Pick similar situations and remember that camera angles can hide important details. Never recreate a stressful moment for a recording."
+  ],"Find my pet’s journal","/dashboard");
+}
 
-This is the last email in your onboarding sequence — regardless of what you decide, we'll go quiet after this.
-
-Two weeks in, most owners who stay past the free tier stay for one reason: they've started using PetTranslator as a behavioral journal. Upload a photo whenever your pet does something you're not sure about — a month later you can scroll back through the history and see which behaviors trended up, which trended down, and what changed in the environment when they did.
-
-Premium ($4.99/mo or $39.99/yr) unlocks 30 analyses per month and the vet-ready PDF export. Pro ($9.99/mo or $79.99/yr) adds up to 15 pet profiles and priority queue. Free tier stays free forever if that's all you need.
-
-See the three plans: ${SITE}/pricing
-
-Thanks for trying it. Reply to this email with the biggest question you still have about your pet's behavior — I read every reply personally.
-
-— Khabir, founder
-
-—
-Unsubscribe: ${ctx.unsubscribeUrl}
-`;
-  return {
-    subject: "A behavioral journal, for your pet",
-    html: wrapHtml(body, ctx),
-    text,
-  };
+export function dayFourteenEmail(ctx:EmailContext) {
+  return lesson(ctx,"A quick introduction for your pet sitter","What should a sitter know?",[
+    "You know how your pet likes to be greeted. A new sitter may not. Add your own instructions to a free behavior passport, then print it or create a link that expires in seven days.",
+    "The link shares just the card. Your photos, journal and reports stay private. You can revoke the link at any time.",
+    "This is the last welcome email. You can still request individual check-in reminders in your journal."
+  ],"Open my pets","/pets");
 }
 
 // Registry — cron picks the right template by stage. Stage 1 = welcome sent
