@@ -286,7 +286,7 @@ function Plans() {
       {/* TRUST STRIP */}
       <div className="border-t border-rule pt-8 mb-8">
         <p className="label mb-4">§ The fine print</p>
-        <dl className="grid sm:grid-cols-2 gap-x-8 gap-y-6 text-sm">
+        <dl className="grid md:grid-cols-3 gap-x-8 gap-y-6 text-sm">
           <div>
             <dt className="font-semibold text-ink mb-1">7-day refund window</dt>
             <dd className="text-slate leading-relaxed">
@@ -301,12 +301,6 @@ function Plans() {
             <dt className="font-semibold text-ink mb-1">Cancel anytime</dt>
             <dd className="text-slate leading-relaxed">
               One click in your account. Access continues through the period you’ve already paid for; no partial refunds.
-            </dd>
-          </div>
-          <div>
-            <dt className="font-semibold text-ink mb-1">Same AI on every tier</dt>
-            <dd className="text-slate leading-relaxed">
-              Free, Premium, and Pro use the same Claude Sonnet 4.6 model and the same prompt. The tiers differ in volume, not reasoning quality.
             </dd>
           </div>
           <div>
