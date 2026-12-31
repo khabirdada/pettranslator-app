@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHmac } from "node:crypto";
 import { createServiceClient } from "@/lib/supabase/server";
+import { ticket } from "@/lib/preview";
 import { analyzeImage } from "@/lib/ai/analyze";
 
 export const maxDuration = 60;
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest) {
   if (!allowed) return fail(429);
   const result = await analyzeImage({imageUrls:["data:image/jpeg;base64,"+photo.toString("base64")]});
   if (!result.ok) return fail(502);
-  const response = NextResponse.json(result.output,{headers:{"Cache-Control":"private, no-store"}});
+  const response = NextResponse.json({output:result.output,transfer:result.output.result_type==="analysis" ? ticket(result,key) : null},{headers:{"Cache-Control":"private, no-store"}});
   response.cookies.set("pt_preview","1",{httpOnly:true,sameSite:"lax",secure:true,path:"/",maxAge:31536000});
   return response;
 }

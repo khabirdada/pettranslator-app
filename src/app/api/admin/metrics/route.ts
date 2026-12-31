@@ -92,10 +92,12 @@ export async function GET(req: NextRequest) {
     users24h,
     users7d,
     users30d,
+    paidStarts,
+    paidPdfs,
   ] = await Promise.all([
     svc
       .from("profiles")
-      .select("subscription_status, subscription_tier, is_tester, onboarding_stage, email_opt_out, created_at"),
+      .select("subscription_status, subscription_tier, current_period_start, current_period_end, is_tester, onboarding_stage, email_opt_out, created_at"),
     svc
       .from("analyses")
       .select("status, refusal_code, failure_reason, duration_ms, inference_cost_usd, pet_id, frame_paths, created_at")
@@ -106,6 +108,8 @@ export async function GET(req: NextRequest) {
     countRows(svc, "profiles", iso(1)),
     countRows(svc, "profiles", iso(7)),
     countRows(svc, "profiles", iso(30)),
+    countRows(svc, "subscription_checkouts"),
+    svc.from("pdf_orders").select("analysis_id",{head:true,count:"exact"}).not("paid_at","is",null).is("refunded_at",null),
   ]);
 
   if (pErr || aErr) {
@@ -142,7 +146,11 @@ export async function GET(req: NextRequest) {
   };
   // MRR in dollars, from live price points. Annual plans bill yearly but
   // are normalised to a monthly figure here so the number is comparable.
-  const mrr = subs.premium * 4.99 + subs.pro * 9.99;
+  const mrr = active.reduce((sum,p)=>{
+    const pro = p.subscription_tier==="pro";
+    const annual = Date.parse(p.current_period_end)-Date.parse(p.current_period_start)>300*86400000;
+    return sum + (annual ? (pro ? 79.99 : 39.99)/12 : (pro ? 9.99 : 4.99));
+  },0);
 
   // ---- analyses ----
   const byStatus = A.reduce<Record<string, number>>((acc, r) => {
@@ -190,7 +198,8 @@ export async function GET(req: NextRequest) {
       new_7d: users7d,
       new_30d: users30d,
     },
-    subscriptions: { ...subs, mrr_usd: Number(mrr.toFixed(2)) },
+    subscriptions: { ...subs, estimated_list_mrr_usd: Number(mrr.toFixed(2)) },
+    verified_purchases: { paid_subscription_starts:paidStarts, paid_pdfs_not_marked_refunded:paidPdfs.error ? null : paidPdfs.count },
     analyses: {
       total: A.length,
       by_status: byStatus,

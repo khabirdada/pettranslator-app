@@ -56,7 +56,7 @@ export async function analyzeImage(opts: AnalyzeOpts): Promise<AnalyzeResponse> 
   // Sequence hint for Claude when N > 1. Tells the model these are
   // temporally ordered frames from one short video, NOT separate pets.
   const sequenceLine = isSequence
-    ? `media_kind: video_frames\nframe_count: ${urls.length}\nframe_order: frame 1 is earliest, frame ${urls.length} is latest. Treat the sequence as ~${urls.length}× evenly-spaced moments from a short clip (≤15s). Note any behavioral changes ACROSS the sequence (e.g. relaxation, arousal escalation, displacement signals appearing).`
+    ? `media_kind: video_frames\nframe_count: ${urls.length}\nframe_order: frame 1 is earliest, frame ${urls.length} is latest. Treat the sequence as ~${urls.length}× evenly-spaced moments from a short clip (up to 30 seconds). No audio is available. Note any behavioral changes ACROSS the sequence (e.g. relaxation, arousal escalation, displacement signals appearing).`
     : "media_kind: single_image";
 
   // Two tools, one per output shape. Anthropic enforces each tool's

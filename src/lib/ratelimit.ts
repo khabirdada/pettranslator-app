@@ -170,6 +170,7 @@ export async function checkRateLimit(
     const { count: periodCount, error: periodErr } = await svc
       .from("analyses")
       .select("id", { count: "exact", head: true })
+      .eq("guest_preview", false)
       .eq("user_id", userId)
       .gte("created_at", window.start)
       .lt("created_at", window.end)
@@ -198,6 +199,7 @@ export async function checkRateLimit(
     const { count: todayCount, error: todayErr } = await svc
       .from("analyses")
       .select("id", { count: "exact", head: true })
+      .eq("guest_preview", false)
       .eq("user_id", userId)
       .gte("created_at", todayStart)
       .in("status", ["processing", "complete", "refused"]);
@@ -224,6 +226,7 @@ export async function checkRateLimit(
   const { count: lifetimeCount, error: lifeErr } = await svc
     .from("analyses")
     .select("id", { count: "exact", head: true })
+    .eq("guest_preview",false)
     .eq("user_id", userId)
     .in("status", ["processing", "complete", "refused"]);
 
@@ -262,6 +265,7 @@ async function runGlobalCheck(
   const { count: globalCount, error: globalErr } = await svc
     .from("analyses")
     .select("id", { count: "exact", head: true })
+    .eq("guest_preview",false)
     .gte("created_at", todayStart)
     .in("status", ["processing", "complete", "refused"]);
 

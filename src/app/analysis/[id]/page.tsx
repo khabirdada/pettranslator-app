@@ -26,12 +26,14 @@
 // Loading / refusal / failure / poll-exhausted states are preserved
 // from the previous version. Only the COMPLETE-status render is new.
 
+import AttachPet from "@/components/AttachPet";
 import ReportOffer from "@/components/ReportOffer";
 import { useEffect, useState, use, useRef } from "react";
 import Link from "next/link";
 import { pickRelatedArticles, articleUrl, heroThumbUrl } from "@/lib/related-articles";
 
 type PetMeta = {
+  id: string;
   name: string;
   species: string;
   breed: string | null;
@@ -442,6 +444,8 @@ export default function AnalysisPage({
             <span>40</span><span>60</span><span>75</span><span>90</span><span>95</span>
           </div>
         </div>
+        <p className="text-sm text-slate mt-4">Confidence is an estimate based on visible cues, not a measure of accuracy or a diagnosis.</p>
+        {!data.pet && <AttachPet id={id} species={r.species} />}
       </header>
 
       {/* ===== TWO-COLUMN BODY ===== */}

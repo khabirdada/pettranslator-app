@@ -20,6 +20,19 @@ export default function Guest() {
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [report,setReport] = useState<AnalysisResult|null>(null);
+  const [transfer,setTransfer] = useState("");
+  async function save() {
+    setBusy(true); setError("");
+    try {
+      const res = await fetch("/api/guest/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({transfer})});
+      if (!res.ok) throw Error();
+      track("preview_save_started");
+      location.assign("/login?next=/save-preview");
+    } catch {
+      setError("We couldn’t carry this preview over. Keep this page open to read your report.");
+      setBusy(false);
+    }
+  }
   async function submit(e:React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const photo = new FormData(e.currentTarget).get("photo");
@@ -35,7 +48,8 @@ export default function Guest() {
         setError("The guest preview limit has been reached. Sign in to use your account allowance."); return;
       }
       if (!res.ok) throw Error();
-      const output: AnalysisResult = await res.json();
+      const {output,transfer} = await res.json();
+      setTransfer(transfer ?? "");
       setReport(output);
       track(output.result_type==="analysis"?"analysis_complete":"analysis_refused",{mode:"guest",media:"image"});
     } catch {
@@ -67,12 +81,19 @@ export default function Guest() {
       {report.action_plan_do?.map((s,i)=><p key={i}>Do: {s}</p>)}
       {report.action_plan_avoid?.map((s,i)=><p key={i}>Avoid: {s}</p>)}
       <p>{report.owner_action_plan}</p><p>{report.notes}</p>
-      <p className="text-sm">This is an interpretation of a single moment, not a diagnosis. This preview disappears when you leave.</p>
+      <p className="text-sm">This is an interpretation of a single moment, not a diagnosis. Only the report can be saved, not the photo.</p>
     </article>}
     <aside className="space-y-3 border-t border-rule pt-6">
+      {transfer ? <>
+        <h2>Keep this report</h2>
+        <p>We’ll hold the report in this browser for up to 30 minutes from analysis. Sign in here to confirm. You’ll still have your three free account analyses.</p>
+        <button onClick={save} disabled={busy} className="btn">{busy ? "Preparing…" : "Save this report →"}</button>
+        {error && <p role="alert">{error}</p>}
+      </> : <>
       <h2>Want to compare observations over time?</h2>
-      <p>A free account includes three saved analyses, video uploads and a weekly view. Sign in before uploading to save a report or buy its PDF.</p>
+      <p>A free account includes three saved analyses, video uploads and a weekly view. You can also save one guest report after signing in.</p>
       <a href="/login?next=/analyze" className="btn btn-light">Sign in or create an account →</a>
+      </>}
     </aside>
   </main>;
 }

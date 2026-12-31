@@ -94,18 +94,21 @@ async function handleCheckoutCompleted(
   svc: ServiceClient,
   session: Stripe.Checkout.Session,
 ) {
-  // The subscription state will be applied by the subscription.created
-  // webhook that fires moments later. Here we just record the customer
-  // mapping in case it was missed in the checkout endpoint.
+  // Checkout must belong to the customer linked before redirect.
   const userId = session.client_reference_id;
   const customerId =
     typeof session.customer === "string" ? session.customer : session.customer?.id;
   if (!userId || !customerId) return;
 
-  await svc
-    .from("profiles")
-    .update({ stripe_customer_id: customerId, payment_provider: "stripe" })
-    .eq("id", userId).throwOnError();
+  const {data:owner,error} = await svc.from("profiles").select("id")
+    .eq("id",userId).eq("stripe_customer_id",customerId).maybeSingle();
+  if (error || !owner) throw Error("checkout_owner_mismatch");
+  if (session.payment_status === "paid" && session.currency === "usd" &&
+      session.amount_total && session.amount_total > 0 && session.subscription) {
+    await svc.from("subscription_checkouts").upsert({
+      session_id:session.id,user_id:userId,amount_cents:session.amount_total,
+    },{ignoreDuplicates:true,onConflict:"session_id"}).throwOnError();
+  }
 }
 
 async function handleSubscriptionUpsert(

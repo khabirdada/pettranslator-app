@@ -103,6 +103,7 @@ export async function GET(
 
   // Pet metadata when associated. Skipped for analyses without pet_id.
   type PetMeta = {
+    id: string;
     name: string;
     species: string;
     breed: string | null;
@@ -112,7 +113,7 @@ export async function GET(
   if (data.pet_id) {
     const { data: petRow } = await supabase
       .from("pet_profiles")
-      .select("name, species, breed, approximate_age")
+      .select("id, name, species, breed, approximate_age")
       .eq("id", data.pet_id)
       .maybeSingle();
     if (petRow) pet = petRow as PetMeta;
