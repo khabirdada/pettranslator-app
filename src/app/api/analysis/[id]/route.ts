@@ -1,3 +1,4 @@
+import { ownsPdf } from "@/lib/pdf-order";
 // GET /api/analysis/[id]
 // Polled by the /analysis/[id] page while waiting for the worker to finish.
 // Returns the analysis row (status + result_json once complete) for the
@@ -59,7 +60,7 @@ export async function GET(
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
-  // PDF export gate: active subscription OR active tester only.
+  // PDF export gate: active subscription, tester or single purchase.
   // The /api/analysis/[id]/pdf route enforces the same rule server-side
   // (defense in depth) — this flag is purely UI affordance.
   const now = new Date();
@@ -67,8 +68,8 @@ export async function GET(
     !!profile?.is_tester &&
     (!profile?.tester_expires_at || new Date(profile.tester_expires_at) > now);
   const canExportPdf =
-    (profile?.subscription_status === "active" || testerActive) &&
-    data.status === "complete";
+    data.status === "complete" &&
+    (profile?.subscription_status === "active" || testerActive || await ownsPdf(user.id,data.id));
 
   // Signed URL for the analyzed image (first frame for video). 5-min TTL,
   // re-minted on every poll — long enough for the user to view the page

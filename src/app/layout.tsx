@@ -88,7 +88,7 @@ export default function RootLayout({
           {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
-gtag('config', 'G-0C5Q1PW08V');`}
+gtag('config', 'G-0C5Q1PW08V', {page_location: location.origin + location.pathname.replace(/^\\/(analysis|unsubscribe)\\/.+/, '/$1')});`}
         </Script>
         {/* Identity-graph JSON-LD — same WebApplication + founder Person
             entities as the marketing site (one canonical entity across
@@ -99,7 +99,6 @@ gtag('config', 'G-0C5Q1PW08V');`}
             and app.pettranslator.ai. */}
         <script
           type="application/ld+json"
-          // eslint-disable-next-line react/no-danger
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               "@context": "https://schema.org",

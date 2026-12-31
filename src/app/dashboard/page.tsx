@@ -50,7 +50,14 @@ export default async function DashboardPage({
     .limit(petFilter ? 25 : 10);
   if (petFilter) recentQuery = recentQuery.eq("pet_id", petFilter);
 
-  const [{ data: recent }, { data: petsRaw }] = await Promise.all([
+  const end = new Date().getTime();
+  const week = 7 * 86400000;
+  let weeklyQuery = supabase.from("analyses").select("id,created_at,result_json")
+    .eq("status","complete").gte("created_at",new Date(end-2*week).toISOString())
+    .order("created_at",{ascending:false});
+  if (petFilter) weeklyQuery = weeklyQuery.eq("pet_id",petFilter);
+  const [{ data: weekly }, { data: recent }, { data: petsRaw }] = await Promise.all([
+    weeklyQuery,
     recentQuery,
     supabase
       .from("pet_profiles")
@@ -193,6 +200,23 @@ export default async function DashboardPage({
           </div>
         </div>
       )}
+
+      {weekly && <section className="mb-8 rounded-2xl border border-rule p-5 bg-paper-light">
+        <h2 className="text-xl mb-4">{activePet ? activePet.name + " · " : ""}Weekly check-in</h2>
+        <div className="grid sm:grid-cols-2 gap-4">
+          {["Last 7 days","Previous 7 days"].map((label,index)=>{
+            const rows = weekly.filter(row => Math.floor((end-Date.parse(row.created_at))/week)===index);
+            const latest = rows[0];
+            return <div key={label}>
+              <p className="label">{label}</p>
+              <p>{rows.length} completed {rows.length===1?"report":"reports"}</p>
+              {activePet && latest && <p className="text-sm text-slate">{latest.result_json?.observed_markers?.[0]}</p>}
+              {latest && <Link className="underline" href={"/analysis/"+latest.id}>Review latest report</Link>}
+            </div>;
+          })}
+        </div>
+        <p className="text-sm mt-4 text-slate">{activePet ? "Compare similar situations. A change in posture alone doesn’t tell you why it happened." : "Select a pet to compare its latest cues across weeks. Assign new reports to the same pet each time."}</p>
+      </section>}
 
       {hasStats && (
         <div className="mb-10 border-y border-rule py-5">

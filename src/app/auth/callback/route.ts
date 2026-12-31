@@ -1,82 +1,38 @@
-// Magic-link callback handler. Supabase redirects here after the user clicks
-// the email link. We exchange the code for a session, set cookies, then
-// redirect to the original destination.
-//
-// Also handles the FIRST-VISIT welcome email trigger — if this callback
-// completes and the user's onboarding_stage is still 0, we fire the
-// welcome email inline (Resend + stage bump) so it lands in the user's
-// inbox within a few seconds of finishing sign-up, not up to 24 hours
-// later on the next cron tick. Failures don't block the redirect.
-
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { welcomeEmail } from "@/lib/email/onboarding";
-import { sendEmail, unsubscribeUrl } from "@/lib/email/send";
-
-// Best-effort: fire the welcome email inline for first-visit users.
-// Never throws — a Resend hiccup should NEVER block sign-in.
-async function maybeFireWelcome(userId: string, email: string) {
-  const svc = createServiceClient();
-  // Atomic guard: only send if stage is still 0. The .eq check races
-  // safely because Postgres serializes the UPDATE — a second callback
-  // for the same user (double-tap on the magic link) sees stage=1 by
-  // then and this branch no-ops.
-  const { data, error } = await svc
-    .from("profiles")
-    .update({ onboarding_stage: 1 })
-    .eq("id", userId)
-    .eq("onboarding_stage", 0)
-    .eq("email_opt_out", false)
-    .select("id")
-    .maybeSingle();
-  if (error || !data) return; // Row already advanced, or opted-out, or no row
-  try {
-    const payload = welcomeEmail({
-      greetingName: "",
-      unsubscribeUrl: unsubscribeUrl(userId),
-    });
-    await sendEmail({
-      to: email,
-      subject: payload.subject,
-      html: payload.html,
-      text: payload.text,
-      tag: "onboarding-1",
-    });
-  } catch (e) {
-    // Undo the stage bump so tomorrow's cron retries. Rare path —
-    // Resend is >99.9% reliable — but the state machine should be
-    // eventually consistent even so.
-    console.error("welcome_email_failed", e instanceof Error ? e.message : e);
-    await svc
-      .from("profiles")
-      .update({ onboarding_stage: 0 })
-      .eq("id", userId);
-  }
-}
+import { destination } from "@/lib/destination";
+import { deliverStage } from "@/lib/email/deliver";
 
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = new URL(request.url);
+  const {searchParams, origin} = request.nextUrl;
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/dashboard";
-
+  const next = destination(searchParams.get("next") || request.cookies.get("pt_next")?.value || null);
   if (code) {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) {
-      // Fire the welcome email if this is a first-visit user. Don't
-      // await it — the redirect should feel instant. The DB check
-      // inside prevents duplicates.
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user?.id && user.email) {
-        maybeFireWelcome(user.id, user.email).catch(() => {
-          /* logged inside */
+    const client = await createClient();
+    const { data, error } = await client.auth.exchangeCodeForSession(code);
+    const user = data.user;
+    if (!error && user?.email_confirmed_at && user.email) {
+      const response = NextResponse.redirect(new URL(next, origin));
+      response.cookies.delete("pt_next");
+      // Enrol newly verified accounts only. Never blast historical signups.
+      let first = false;
+      if (Date.now() - Date.parse(user.created_at) < 48 * 3600000) {
+        const {data: enrolled} = await createServiceClient().from("profiles")
+          .update({onboarding_started_at: new Date().toISOString()})
+          .eq("id",user.id).is("onboarding_started_at",null)
+          .eq("onboarding_stage",0).select("id").maybeSingle();
+        first = !!enrolled;
+        if (first) after(async () => {
+          try { await deliverStage(user.id, 1); }
+          catch { console.error("welcome_deferred"); }
         });
       }
-      return NextResponse.redirect(`${origin}${next}`);
+      response.cookies.set("pt_auth_event",first ? "sign_up" : "login",{maxAge:120,path:"/",sameSite:"lax",secure:true});
+      return response;
     }
-    console.error("auth_callback_failed", error.message);
   }
-
-  // Failure — bounce back to login with an error flag the page can read
-  return NextResponse.redirect(`${origin}/login?error=callback_failed`);
+  const retry = new URL("/login",origin);
+  retry.searchParams.set("error","callback_failed");
+  retry.searchParams.set("next",next);
+  return NextResponse.redirect(retry);
 }

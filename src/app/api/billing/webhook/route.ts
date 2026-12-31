@@ -1,3 +1,4 @@
+import { fulfillPdf } from "@/lib/pdf-order";
 // POST /api/billing/webhook
 //
 // Stripe webhook handler. Verifies the signature against
@@ -40,26 +41,15 @@ export async function POST(req: NextRequest) {
 
   const svc = createServiceClient();
 
-  // Idempotency check. The table is best-effort — if it doesn't exist
-  // yet we still process the event, just without de-duplication.
-  // (Migration ships alongside this code.)
+  // Record completion only after successful, idempotent writes. Failures must be retried.
   try {
-    const { error: dupErr } = await svc
-      .from("stripe_webhook_events")
-      .insert({ id: event.id, type: event.type });
-    if (dupErr && dupErr.code === "23505") {
-      // duplicate key — already processed
-      return NextResponse.json({ received: true, deduped: true });
-    }
-  } catch {
-    // Table missing — continue without de-dup. The migration will create it.
-  }
-
-  try {
+    const seen = await svc.from("stripe_webhook_events").select("id").eq("id",event.id).maybeSingle();
+    if (seen.data) return NextResponse.json({received:true,deduped:true});
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
-        await handleCheckoutCompleted(svc, session);
+        if (session.metadata?.kind==="single_pdf") await fulfillPdf(session);
+        else if (session.mode==="subscription") await handleCheckoutCompleted(svc, session);
         break;
       }
       case "customer.subscription.created":
@@ -84,6 +74,8 @@ export async function POST(req: NextRequest) {
       default:
         break;
     }
+    const done = await svc.from("stripe_webhook_events").upsert({id:event.id,type:event.type},{ignoreDuplicates:true});
+    if (done.error) throw done.error;
   } catch (err) {
     console.error("webhook_handler_failed", event.type, err);
     // Return 500 so Stripe retries. Idempotency dedup will kick in
@@ -113,7 +105,7 @@ async function handleCheckoutCompleted(
   await svc
     .from("profiles")
     .update({ stripe_customer_id: customerId, payment_provider: "stripe" })
-    .eq("id", userId);
+    .eq("id", userId).throwOnError();
 }
 
 async function handleSubscriptionUpsert(
@@ -148,6 +140,7 @@ async function handleSubscriptionUpsert(
   // taking the FIRST item's price.
   const priceId = sub.items.data[0]?.price?.id;
   const tier = priceIdToTier(priceId);
+  if (tier === "free") throw new Error("unknown_subscription_price");
 
   const update: Record<string, unknown> = {
     subscription_status: status,
@@ -155,14 +148,16 @@ async function handleSubscriptionUpsert(
     payment_provider: "stripe",
     stripe_customer_id: customerId,
     current_period_start: periodStart,
+    current_period_end: sub.items.data[0]?.current_period_end ? new Date(sub.items.data[0].current_period_end * 1000).toISOString() : null,
+    cancel_at_period_end: sub.cancel_at_period_end,
   };
 
   // Find the profile to update — prefer userId from metadata, fall back
   // to looking up by customer_id.
   if (userId) {
-    await svc.from("profiles").update(update).eq("id", userId);
+    await svc.from("profiles").update(update).eq("id", userId).throwOnError();
   } else {
-    await svc.from("profiles").update(update).eq("stripe_customer_id", customerId);
+    await svc.from("profiles").update(update).eq("stripe_customer_id", customerId).throwOnError();
   }
 
   if (userId && sub.metadata?.creator_ref) {
@@ -193,7 +188,7 @@ async function handleSubscriptionDeleted(
   await svc
     .from("profiles")
     .update({ subscription_status: "canceled", subscription_tier: "free" })
-    .eq("stripe_customer_id", customerId);
+    .eq("stripe_customer_id", customerId).throwOnError();
 }
 
 async function handlePaymentFailed(svc: ServiceClient, inv: Stripe.Invoice) {
@@ -202,7 +197,7 @@ async function handlePaymentFailed(svc: ServiceClient, inv: Stripe.Invoice) {
   await svc
     .from("profiles")
     .update({ subscription_status: "past_due" })
-    .eq("stripe_customer_id", customerId);
+    .eq("stripe_customer_id", customerId).throwOnError();
   // (Later: send a "update your payment method" email via Resend with
   //  a link to /api/billing/portal. Not blocking launch.)
 }

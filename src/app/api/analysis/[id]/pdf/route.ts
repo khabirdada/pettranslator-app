@@ -1,3 +1,4 @@
+import { ownsPdf } from "@/lib/pdf-order";
 // GET /api/analysis/[id]/pdf
 //
 // Vet-ready PDF export. Gated to active subscribers (Premium + Pro) and
@@ -67,15 +68,15 @@ export async function GET(
     return new Response("Not found", { status: 404 });
   }
 
-  // 3. Gate — Premium + Pro + Testers can export. Free cannot.
+  // 3. Gate — Premium + Pro + Testers can export. Free accounts can buy a single PDF.
   //    Testers expire on tester_expires_at; honor that.
   const now = new Date();
   const testerActive =
     !!profile?.is_tester &&
     (!profile?.tester_expires_at || new Date(profile.tester_expires_at) > now);
   const isPaid = profile?.subscription_status === "active";
-  if (!isPaid && !testerActive) {
-    return new Response("Subscription required", {
+  if (!isPaid && !testerActive && !await ownsPdf(user.id,analysis.id,true)) {
+    return new Response("PDF purchase or subscription required", {
       status: 402,
       headers: { "x-upgrade-url": "/pricing" },
     });

@@ -1,5 +1,7 @@
 "use client";
 
+import { destination } from "@/lib/destination";
+import { track } from "@/lib/track";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -19,7 +21,7 @@ function LoginForm() {
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [error, setError] = useState<string>("");
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") ?? "/dashboard";
+  const next = destination(searchParams.get("next"), searchParams.get("intent"), searchParams.get("interval"));
   const reason = searchParams.get("reason");
 
   async function sendMagicLink(e: React.FormEvent) {
@@ -28,13 +30,15 @@ function LoginForm() {
     setError("");
     try {
       const supabase = createClient();
+      document.cookie = "pt_next=" + encodeURIComponent(next) + "; Max-Age=3600; Path=/; SameSite=Lax; Secure";
       const { error } = await supabase.auth.signInWithOtp({
-        email,
+        email: email.trim(),
         options: {
           emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
         },
       });
       if (error) throw error;
+      track("magic_link_requested");
       setStatus("sent");
     } catch (err) {
       setStatus("error");
@@ -49,9 +53,10 @@ function LoginForm() {
           Check your <em className="text-terra">email</em>.
         </h1>
         <p className="text-slate">
-          We sent a magic link to <strong className="text-ink">{email}</strong>. Open it on this device to sign in.
+          We sent a magic link to <strong className="text-ink">{email}</strong>. Open the link in this same browser and profile. If your email app opens a different browser, copy the link here instead.
         </p>
-        <p className="label mt-10">Didn&apos;t arrive? Check spam, or try again in a moment.</p>
+        <p className="label mt-10">Didn&apos;t arrive? Check spam, or try again in a minute.</p>
+        <button className="btn btn-light mt-4" onClick={() => setStatus("idle")}>Resend or change email</button>
       </main>
     );
   }
@@ -60,12 +65,14 @@ function LoginForm() {
     <main className="mx-auto max-w-md px-6 py-20 sm:py-32">
       <p className="label mb-4">§ Sign in</p>
       <h1 className="mb-3 text-4xl">
-        Welcome <em className="text-terra">back</em>.
+        Sign in or create a free account
       </h1>
       <p className="text-slate mb-10">
         Enter your email. We&apos;ll send a one-click magic link. No password to remember.
       </p>
 
+      {searchParams.has("error") && <p className="mb-5 text-terra" role="alert">This link expired or opened in another browser. Request a fresh link here and open only the newest one.</p>}
+      {next.startsWith("/pricing?") && <p className="mb-5">You’ll review your selected plan after signing in. No payment yet.</p>}
       {reason === "inactive" && (
         <p className="mb-6 rounded-xl border border-rule bg-paper-light px-4 py-3 text-sm text-slate" role="status">
           You were signed out after seven days without activity. Sign in again to continue.
@@ -107,9 +114,9 @@ function LoginForm() {
       )}
 
       <p className="label mt-12">
-        Don&apos;t have access yet?{" "}
-        <a href="https://pettranslator.ai" className="text-ink hover:text-terra underline-offset-2 underline">
-          Join the waitlist
+        Prefer to try a photo first?{" "}
+        <a href="/analyze" className="text-ink hover:text-terra underline-offset-2 underline">
+          Try one guest photo
         </a>
       </p>
     </main>

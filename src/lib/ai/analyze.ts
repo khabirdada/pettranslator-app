@@ -223,7 +223,9 @@ export async function analyzeImage(opts: AnalyzeOpts): Promise<AnalyzeResponse> 
             },
             ...urls.map((url) => ({
               type: "image" as const,
-              source: { type: "url" as const, url },
+              source: url.startsWith("data:image/jpeg;base64,")
+                ? {type:"base64" as const,media_type:"image/jpeg" as const,data:url.slice(23)}
+                : { type: "url" as const, url },
             })),
           ],
         },

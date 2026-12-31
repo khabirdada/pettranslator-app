@@ -34,6 +34,18 @@ export type SendArgs = {
 };
 
 export async function sendEmail(args: SendArgs): Promise<{ id: string }> {
+  if (process.env.SMTP2GO_API_KEY) {
+    const res = await fetch("https://api.smtp2go.com/v3/email/send", {
+      method: "POST",
+      headers: {"Content-Type":"application/json", "X-Smtp2go-Api-Key": process.env.SMTP2GO_API_KEY},
+      body: JSON.stringify({sender: FROM, to: [args.to], subject: args.subject,
+        html_body: args.html, text_body: args.text, fastaccept: false}),
+      signal: AbortSignal.timeout(8000),
+    });
+    const {data} = await res.json();
+    if (!res.ok || data?.succeeded !== 1 || data.failed) throw new Error("smtp2go_send_failed");
+    return {id: data.email_id ?? "accepted"};
+  }
   const client = getResend();
   const { data, error } = await client.emails.send({
     from: FROM,

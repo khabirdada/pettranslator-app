@@ -12,13 +12,24 @@
  * Mounted in root layout so it runs on every page load. No-op when no hash tokens.
  */
 
+import { track } from "@/lib/track";
+import { destination } from "@/lib/destination";
 import { useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 export function SessionBridge() {
   useEffect(() => {
     if (typeof window === "undefined") return;
+    const event = document.cookie.match(/(?:^|; )pt_auth_event=(sign_up|login)(?:;|$)/)?.[1];
+    if (event) {
+      document.cookie = "pt_auth_event=; Max-Age=0; Path=/";
+      track(event, { method: "email" });
+    }
     const hash = window.location.hash;
+    if (hash.includes("error_code=") && hash.includes("error=")) {
+      window.location.replace("/login?error=callback_failed");
+      return;
+    }
     if (!hash || !hash.includes("access_token=")) return;
 
     const params = new URLSearchParams(hash.slice(1));
@@ -40,7 +51,10 @@ export function SessionBridge() {
       const cleanUrl = window.location.pathname + window.location.search;
       window.history.replaceState({}, document.title, cleanUrl);
       // Hard-reload so the next render is server-side with the new session cookies.
-      window.location.href = "/dashboard";
+      const saved = document.cookie.match(/(?:^|; )pt_next=([^;]+)/)?.[1];
+      document.cookie = "pt_next=; Max-Age=0; Path=/";
+      track("login", { method: "email" });
+      window.location.replace(destination(saved ? decodeURIComponent(saved) : null));
     })();
   }, []);
 

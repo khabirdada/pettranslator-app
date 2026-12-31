@@ -111,11 +111,7 @@ export function welcomeEmail(ctx: EmailContext): EmailPayload {
   const body = `
     ${headline("Welcome to", "PetTranslator.ai.")}
     <p style="margin:0 0 16px 0;">
-      We're glad you're here. Whatever brought you to us — a whale-eye
-      you couldn't read, a tucked tail that keeps happening, a cat that
-      does <em style="font-style:italic;">that weird thing</em> — the
-      point of this tool is to give you the same behavioral read a
-      certified behaviorist would give from a photo.
+      Start with a moment you’re curious about. A clear photo can help you notice what your dog or cat is doing with their ears, tail and posture. The report separates what’s visible from what it might mean. It isn’t a diagnosis.
     </p>
     <p style="margin:0 0 20px 0;">
       Your free tier includes three full analyses, lifetime. Same AI
@@ -131,7 +127,7 @@ export function welcomeEmail(ctx: EmailContext): EmailPayload {
   `;
   const text = `Welcome to PetTranslator.ai.
 
-We're glad you're here. Whatever brought you to us — a whale-eye you couldn't read, a tucked tail that keeps happening, a cat that does *that weird thing* — the point of this tool is to give you the same behavioral read a certified behaviorist would give from a photo.
+Start with a moment you’re curious about. A clear photo can help you notice what your dog or cat is doing with their ears, tail and posture. The report separates what’s visible from what it might mean. It isn’t a diagnosis.
 
 Your free tier includes three full analyses, lifetime. Same AI model as our paid plans, no watermark on the report, no locked sections.
 

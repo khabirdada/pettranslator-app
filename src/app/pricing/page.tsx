@@ -1,19 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { track } from "@/lib/track";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-
-// Locked pricing (June 2026 — Pro tier added):
-//   Free:    3 analyses lifetime, 1 pet profile
-//   Premium: $4.99/mo OR $39.99/yr (33% annual discount), 30 analyses/mo,
-//            5 pet profiles, 10-per-day safety ceiling
-//   Pro:     $9.99/mo (monthly only — no annual yet), 75 analyses/mo,
-//            15 pet profiles, 25-per-day ceiling, priority queue, vet-PDF
-//
-// The Premium "interval" toggle picks monthly vs annual on Premium only.
-// Pro is monthly-only at this stage; if the user clicks Pro we don't
-// pass interval.
+import { useRouter, useSearchParams } from "next/navigation";
 
 type BillingInterval = "monthly" | "annual";
 type Tier = "free" | "premium" | "pro";
@@ -25,9 +15,15 @@ const PRO_ANNUAL_USD = 79.99;
 const ANNUAL_DISCOUNT_PERCENT = 33;
 
 export default function PricingPage() {
+  return <Suspense><Plans /></Suspense>;
+}
+
+function Plans() {
+  const params = useSearchParams();
+  const intent = params.get("intent");
   const router = useRouter();
   // Annual is PRESELECTED on Premium — 30-50% lift on annual conversion.
-  const [interval, setInterval] = useState<BillingInterval>("annual");
+  const [interval, setInterval] = useState<BillingInterval>(params.get("interval") === "monthly" ? "monthly" : "annual");
   const [checkoutState, setCheckoutState] = useState<
     | { kind: "idle" }
     | { kind: "loading"; tier: Tier }
@@ -35,6 +31,7 @@ export default function PricingPage() {
   >({ kind: "idle" });
 
   async function startCheckout(tier: "premium" | "pro") {
+    track("upgrade_click", {tier,interval});
     setCheckoutState({ kind: "loading", tier });
     try {
       const res = await fetch("/api/billing/checkout", {
@@ -51,6 +48,7 @@ export default function PricingPage() {
         throw new Error(err.error ?? `checkout_${res.status}`);
       }
       const { url } = (await res.json()) as { url: string };
+      track("begin_checkout",{tier,interval,currency:"USD",value:tier==="premium"?premiumPrice:proPrice});
       window.location.assign(url);
     } catch (err) {
       setCheckoutState({
@@ -78,7 +76,6 @@ export default function PricingPage() {
       {/* Schema.org SoftwareApplication + Offers + FAQPage */}
       <script
         type="application/ld+json"
-        // eslint-disable-next-line react/no-danger
         dangerouslySetInnerHTML={{
           __html: JSON.stringify({
             "@context": "https://schema.org",
@@ -89,7 +86,7 @@ export default function PricingPage() {
                 applicationCategory: "LifestyleApplication",
                 operatingSystem: "Web",
                 description:
-                  "AI behavioral analysis for dogs and cats. Vet-behaviorist-grade reports in under ten seconds.",
+                  "AI behavioral analysis for dogs and cats. See visible cues and practical next steps.",
                 url: "https://app.pettranslator.ai/pricing",
                 offers: [
                   { "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD" },
@@ -109,10 +106,14 @@ export default function PricingPage() {
         Read your pet, <em className="text-terra">properly</em>.
       </h1>
       <p className="text-slate text-lg max-w-prose mb-10">
-        Start free — 3 analyses, no signup. Upgrade to Premium for monthly
-        consistency or Pro for power-user volume across the whole household.
+        Try one photo without signing in. A free account includes three saved analyses. Choose a subscription for more reports or buy one completed report as a PDF for $2.99.
       </p>
 
+      {(intent==="premium" || intent==="pro") && <section className="mb-8 rounded-2xl border border-rule p-5">
+        <p className="mb-3">Your selection: {intent==="premium"?"Premium":"Pro"} · ${intent==="premium"?premiumPrice:proPrice}/{period} · Renews {interval==="monthly"?"monthly":"annually"} until canceled.</p>
+        <button className="btn" disabled={checkoutState.kind==="loading"} onClick={()=>startCheckout(intent)}>Continue to Stripe →</button>
+        {errorFor(intent) && <p role="alert">{errorFor(intent)}</p>}
+      </section>}
       {/* INTERVAL TOGGLE — affects BOTH Premium and Pro */}
       <div className="flex justify-center mb-10">
         <div
@@ -168,8 +169,8 @@ export default function PricingPage() {
               </li>
             ))}
           </ul>
-          <Link href="/login" className="btn btn-light w-full justify-center">
-            Start with 3 free →
+          <Link href="/analyze" className="btn btn-light w-full justify-center">
+            Try a photo →
           </Link>
           <p className="label mt-3 text-xs text-slate-soft">
             No signup required for the first analysis.
@@ -198,6 +199,7 @@ export default function PricingPage() {
           <ul className="space-y-2.5 text-sm mb-8 flex-1">
             {[
               "30 analyses per month",
+              "Vet-ready PDF exports",
               "Up to 5 pet profiles",
               "Full biometric reports",
               "Behavioral trends & journal",
@@ -298,7 +300,7 @@ export default function PricingPage() {
           <div>
             <dt className="font-semibold text-ink mb-1">Cancel anytime</dt>
             <dd className="text-slate leading-relaxed">
-              One click in your account. Access continues through the period you've already paid for; no partial refunds.
+              One click in your account. Access continues through the period you’ve already paid for; no partial refunds.
             </dd>
           </div>
           <div>
@@ -308,7 +310,7 @@ export default function PricingPage() {
             </dd>
           </div>
           <div>
-            <dt className="font-semibold text-ink mb-1">Your data isn't training material</dt>
+            <dt className="font-semibold text-ink mb-1">Your data isn’t training material</dt>
             <dd className="text-slate leading-relaxed">
               Anthropic processes uploads under enterprise privacy terms — never used to train AI models.
             </dd>

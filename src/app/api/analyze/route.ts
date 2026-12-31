@@ -137,6 +137,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // 2. Optional: enrich with pet profile
+  let petProfile: { species?: string; approximate_age?: string; breed?: string } | null = null;
+  if (petId) {
+    const { data: pet } = await svc
+      .from("pet_profiles")
+      .select("species, approximate_age, breed")
+      .eq("id", petId).eq("user_id",user.id)
+      .maybeSingle();
+    if (!pet) return NextResponse.json({error:"unknown_pet"},{status:400});
+    petProfile = pet;
+  }
+
   // 1. Insert the analyses row (status = processing). For single-image:
   //    storage_path is set, frame_paths is NULL. For video: frame_paths
   //    is set, storage_path is the FIRST frame for backward-compat with
@@ -172,17 +184,6 @@ export async function POST(req: NextRequest) {
   if (insErr || !analysis) {
     console.error("analyses_insert_failed", insErr?.message);
     return NextResponse.json({ error: "insert_failed" }, { status: 500 });
-  }
-
-  // 2. Optional: enrich with pet profile
-  let petProfile: { species?: string; approximate_age?: string; breed?: string } | null = null;
-  if (petId) {
-    const { data: pet } = await svc
-      .from("pet_profiles")
-      .select("species, approximate_age, breed")
-      .eq("id", petId)
-      .maybeSingle();
-    if (pet) petProfile = pet;
   }
 
   // 3. Sign short-lived read URLs (one per path) so Claude can fetch
@@ -229,7 +230,7 @@ export async function POST(req: NextRequest) {
       ? { status: "refused" as const, refusal_code: output.refusal_code }
       : { status: "complete" as const, refusal_code: null };
 
-  await svc
+  const {error: saveError} = await svc
     .from("analyses")
     .update({
       ...updates,
@@ -242,5 +243,9 @@ export async function POST(req: NextRequest) {
     })
     .eq("id", analysis.id);
 
-  return NextResponse.json({ analysisId: analysis.id });
+  if (saveError) {
+    await markFailed(svc, analysis.id, "save_failed", saveError.message);
+    return NextResponse.json({error:"save_failed"},{status:500});
+  }
+  return NextResponse.json({ analysisId: analysis.id, status: updates.status });
 }

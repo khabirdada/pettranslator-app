@@ -51,9 +51,11 @@ export async function POST(req: NextRequest) {
     : { data: null };
   const { data: profile } = await svc
     .from("profiles")
-    .select("stripe_customer_id")
+    .select("stripe_customer_id,subscription_status")
     .eq("id", user.id)
     .maybeSingle();
+  if (!profile) return NextResponse.json({error:"profile_unavailable"},{status:503});
+  if (profile.subscription_status==="active") return NextResponse.json({error:"You already have an active subscription."},{status:409});
   let customerId = profile?.stripe_customer_id ?? undefined;
 
   const stripe = getStripe();
@@ -62,12 +64,12 @@ export async function POST(req: NextRequest) {
     const customer = await stripe.customers.create({
       email: user.email ?? undefined,
       metadata: { supabase_user_id: user.id },
-    });
+    },{idempotencyKey:"pt-customer-"+user.id});
     customerId = customer.id;
     await svc
       .from("profiles")
       .update({ stripe_customer_id: customerId, payment_provider: "stripe" })
-      .eq("id", user.id);
+      .eq("id", user.id).throwOnError();
   }
 
   const session = await stripe.checkout.sessions.create({
@@ -84,7 +86,7 @@ export async function POST(req: NextRequest) {
     // promos via Stripe Coupons later; cheap to enable now).
     allow_promotion_codes: true,
     // Where Stripe redirects after success/cancel.
-    success_url: `${APP_URL}/dashboard?upgrade=success&session_id={CHECKOUT_SESSION_ID}`,
+    success_url: `${APP_URL}/dashboard?upgrade=success`,
     cancel_url: `${APP_URL}/pricing?upgrade=cancelled`,
     // Subscription-mode niceties
     subscription_data: {
@@ -93,7 +95,7 @@ export async function POST(req: NextRequest) {
         ...(creatorPartner?.code ? { creator_ref: creatorPartner.code } : {}),
       },
     },
-  });
+  }, {idempotencyKey:["pt-sub",user.id,tier,interval,creatorPartner?.id ?? "direct",Math.floor(Date.now()/300000)].join("-")});
 
   if (creatorPartner && session.id) {
     const { error: referralError } = await svc.from("creator_referrals").upsert(

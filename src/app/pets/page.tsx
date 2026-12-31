@@ -73,7 +73,15 @@ export default function PetsPage() {
   }
 
   useEffect(() => {
-    refresh();
+    const controller = new AbortController();
+    fetch("/api/pets",{signal:controller.signal}).then(async res => {
+      if (!res.ok) throw Error();
+      const data = await res.json();
+      setPets(data.pets ?? []);
+    }).catch(() => {
+      if (!controller.signal.aborted) { setError("Could not load pets."); setPets([]); }
+    });
+    return () => controller.abort();
   }, []);
 
   if (pets === null) {

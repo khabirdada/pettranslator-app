@@ -26,6 +26,7 @@
 // Loading / refusal / failure / poll-exhausted states are preserved
 // from the previous version. Only the COMPLETE-status render is new.
 
+import ReportOffer from "@/components/ReportOffer";
 import { useEffect, useState, use, useRef } from "react";
 import Link from "next/link";
 import { pickRelatedArticles, articleUrl, heroThumbUrl } from "@/lib/related-articles";
@@ -249,9 +250,7 @@ export default function AnalysisPage({
 
   // -------- LOADING STATE (preserved) --------
   if (!data || data.status === "pending" || data.status === "processing") {
-    const elapsedSec = data?.created_at
-      ? Math.floor((Date.now() - new Date(data.created_at).getTime()) / 1000)
-      : Math.floor((polls * POLL_INTERVAL_MS) / 1000);
+    const elapsedSec = Math.floor((polls * POLL_INTERVAL_MS) / 1000);
     return (
       <main className="mx-auto max-w-2xl px-6 py-20">
         <p className="label mb-4">§ Live analysis</p>
@@ -260,8 +259,8 @@ export default function AnalysisPage({
         </h1>
         <p className="text-slate mb-6 max-w-prose leading-relaxed">
           {data?.status === "processing"
-            ? "Analyzing posture, gaze, jaw tension, ear angle, weight distribution. The same markers a board-certified behaviorist would check — in about ten seconds."
-            : "Beginning behavioral analysis. The AI starts examining markers in under ten seconds."}
+            ? "Looking at posture, gaze, ears and weight distribution. This usually takes about half a minute."
+            : "Beginning behavioral analysis. Keep this tab open."}
         </p>
         <div className="flex items-center gap-3 mb-4 text-sm text-slate-soft font-mono">
           <span className="inline-block size-2 rounded-full bg-terra animate-pulse" />
@@ -513,6 +512,7 @@ export default function AnalysisPage({
           </section>
 
           {/* ③ VET-READY PDF — quiet utility row. Hairline border + paper-light bg. */}
+          {!data.canExportPdf && <ReportOffer id={id} />}
           {data.canExportPdf && (
             <section className="pt-11 pb-11 border-t border-rule">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 bg-paper-light border border-rule px-6 sm:px-7 py-6">
