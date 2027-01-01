@@ -20,7 +20,7 @@ function LoginForm() {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [error, setError] = useState<string>("");
-  const searchParams = useSearchParams();
+  const searchParams = useSearchParams() ?? new URLSearchParams();
   const next = destination(searchParams.get("next"), searchParams.get("intent"), searchParams.get("interval"));
   const reason = searchParams.get("reason");
 

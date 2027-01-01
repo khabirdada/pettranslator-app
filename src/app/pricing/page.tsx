@@ -19,7 +19,7 @@ export default function PricingPage() {
 }
 
 function Plans() {
-  const params = useSearchParams();
+  const params = useSearchParams() ?? new URLSearchParams();
   const intent = params.get("intent");
   const router = useRouter();
   // Annual is PRESELECTED on Premium — 30-50% lift on annual conversion.
