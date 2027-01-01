@@ -6,6 +6,7 @@
 //   - Preserved in the URL so users can bookmark "Buddy's dashboard"
 //     or share it (RLS still gates the underlying data)
 import Link from "next/link";
+import { canReadBlog } from "@/lib/blog-report";
 import { reviewedResult } from "@/lib/ai/guardrails";
 import BillingButton from "@/components/BillingButton";
 import { allowanceWindow } from "@/lib/allowance";
@@ -119,6 +120,7 @@ export default async function DashboardPage({
   return (
     <main className="mx-auto max-w-3xl px-6 py-12 sm:py-20">
       <p className="label mb-4">§ Dashboard</p>
+      {canReadBlog(user) && <a className="inline-block mb-5 underline underline-offset-4" href="/dashboard/blog-conversions">Blog conversions →</a>}
       <h1 className="mb-6">
         {activePet ? (
           <>

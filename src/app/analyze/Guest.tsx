@@ -56,14 +56,14 @@ export default function Guest() {
       setError("We couldn’t analyze this photo. Try a smaller JPEG or sign in for the full uploader.");
     } finally { setBusy(false); }
   }
-  return <main className="mx-auto max-w-2xl px-6 py-12 space-y-6">
+  return <main className="mx-auto max-w-2xl px-4 py-6 space-y-4 sm:px-6 sm:py-12 sm:space-y-6">
     <p className="label">Free guest preview · One photo</p>
     {!report ? <>
       <h1>What do you notice about your pet’s posture?</h1>
       <p>Choose a clear photo of one dog or cat. Include the ears, body and tail if you can. Leave people and private details out of the frame.</p>
-      <form className="space-y-5 rounded-2xl border border-rule p-6 bg-paper-light" onSubmit={submit}>
+      <form className="space-y-4 sm:space-y-5 rounded-2xl border border-rule p-4 sm:p-6 bg-paper-light" onSubmit={submit}>
         <label className="block">Pet photo (up to 15 MB)
-          <input className="input mt-2 w-full" name="photo" type="file" accept="image/jpeg,image/png,image/webp" required disabled={busy}/>
+          <input className="input guest-photo mt-2 w-full" name="photo" type="file" accept="image/jpeg,image/png,image/webp" required disabled={busy}/>
         </label>
         <p className="text-sm text-slate">We send the resized photo to our AI provider for analysis. This preview isn’t saved to your account. <a href="https://pettranslator.ai/privacy" className="underline" target="_blank" rel="noopener noreferrer">Privacy</a></p>
         <button className="btn" disabled={busy}>{busy?"Reading visible cues…":"Analyze my photo →"}</button>

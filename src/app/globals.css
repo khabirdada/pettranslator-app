@@ -141,4 +141,14 @@ em { font-style: italic; }
   min-height: 44px;
 }
 .input:focus { border-color: var(--ink); }
+@media (max-width: 480px) {
+  .input.guest-photo { padding: .5rem; min-width: 0; font-size: .875rem; }
+  .input.guest-photo::file-selector-button {
+    border-radius: .625rem;
+    padding: .5rem;
+    background: var(--paper-deep);
+    margin-right: .5rem;
+    font-weight: 600;
+  }
+}
 .input::placeholder { color: var(--slate-soft); }
