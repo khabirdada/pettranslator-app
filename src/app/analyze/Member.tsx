@@ -259,7 +259,7 @@ export default function AnalyzePage() {
     state.kind === "analyzing";
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-12 sm:py-20">
+    <main className="mx-auto max-w-2xl px-4 pt-16 pb-8 sm:px-6 sm:py-20">
       <p className="label mb-4">§ New analysis</p>
       <h1 className="mb-6">
         Show me your <em className="text-terra">pet</em>.
@@ -299,11 +299,11 @@ export default function AnalyzePage() {
         {/* File picker — accepts both image AND video. Mobile browsers
             surface both camera-roll types when we list both groups. */}
         <div>
-          <label className="label mb-2 block">
+          <label htmlFor="analysis-media" className="label mb-2 block">
             Image or video · jpg, png, webp, heic, mp4, mov
           </label>
           <input
-            ref={fileInputRef}
+            id="analysis-media" ref={fileInputRef}
             type="file"
             accept={[
               "image/jpeg",
@@ -398,12 +398,13 @@ export default function AnalyzePage() {
 
         <button
           type="submit"
-          disabled={!file || submitting}
+          disabled={!file || submitting || state.kind==="rate_limited"}
           className="btn w-full justify-center"
         >
           {state.kind === "extracting" && "Extracting frames…"}
           {state.kind === "uploading" && "Uploading…"}
           {state.kind === "analyzing" && "Reading behavioral signals…"}
+          {state.kind==="rate_limited" && "Analysis limit reached"}
           {(state.kind === "idle" || state.kind === "error") && "Analyze →"}
         </button>
 

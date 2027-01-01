@@ -22,7 +22,7 @@ function Plans() {
   const params = useSearchParams() ?? new URLSearchParams();
   const intent = params.get("intent");
   const router = useRouter();
-  // Annual is PRESELECTED on Premium — 30-50% lift on annual conversion.
+  // Preserve the selected billing interval through sign-in and checkout cancellation.
   const [interval, setInterval] = useState<BillingInterval>(params.get("interval") === "monthly" ? "monthly" : "annual");
   const [checkoutState, setCheckoutState] = useState<
     | { kind: "idle" }
@@ -45,7 +45,9 @@ function Plans() {
       }
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error ?? `checkout_${res.status}`);
+        throw new Error(err.error === "You already have an active subscription."
+          ? "You already have a subscription. Manage it on your dashboard."
+          : "We couldn’t open checkout. Please try again or contact support.");
       }
       const { url } = (await res.json()) as { url: string };
       track("begin_checkout",{tier,interval,currency:"USD",value:tier==="premium"?premiumPrice:proPrice});
@@ -54,7 +56,7 @@ function Plans() {
       setCheckoutState({
         kind: "error",
         tier,
-        msg: err instanceof Error ? err.message : "checkout_failed",
+        msg: err instanceof Error && err.message.startsWith("You already") ? err.message : "We couldn’t open checkout. Please try again or contact support.",
       });
     }
   }
@@ -72,7 +74,7 @@ function Plans() {
     interval === "annual" ? (PRO_ANNUAL_USD / 12).toFixed(2) : null;
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-12 sm:py-20">
+    <main className="mx-auto max-w-5xl px-4 sm:px-6 py-8 sm:py-16">
       {/* Schema.org SoftwareApplication + Offers + FAQPage */}
       <script
         type="application/ld+json"
@@ -103,15 +105,16 @@ function Plans() {
 
       <p className="label mb-3">§ Pricing</p>
       <h1 className="mb-4">
-        Read your pet, <em className="text-terra">properly</em>.
+        Choose a <em className="text-terra">plan</em>
       </h1>
-      <p className="text-slate text-lg max-w-prose mb-10">
+      <p className="text-slate text-base max-w-prose mb-6">
         Try one photo without signing in. A free account includes three saved analyses. Choose a subscription for more reports or buy one completed report as a PDF for $2.99.
       </p>
 
+      {params.get("upgrade")==="cancelled" && <p role="status" className="mb-3">Checkout canceled. You can review your plan below.</p>}
       {(intent==="premium" || intent==="pro") && <section className="mb-8 rounded-2xl border border-rule p-5">
         <p className="mb-3">Your selection: {intent==="premium"?"Premium":"Pro"} · ${intent==="premium"?premiumPrice:proPrice}/{period} · Renews {interval==="monthly"?"monthly":"annually"} until canceled.</p>
-        <button className="btn" disabled={checkoutState.kind==="loading"} onClick={()=>startCheckout(intent)}>Continue to Stripe →</button>
+        <button className="btn justify-center w-full sm:w-auto" disabled={checkoutState.kind==="loading"} onClick={()=>startCheckout(intent)}>{isLoading(intent) ? "Opening checkout…" : "Continue to Stripe →"}</button>
         {errorFor(intent) && <p role="alert">{errorFor(intent)}</p>}
       </section>}
       {/* INTERVAL TOGGLE — affects BOTH Premium and Pro */}
@@ -125,8 +128,8 @@ function Plans() {
             type="button"
             role="tab"
             aria-selected={interval === "monthly"}
-            onClick={() => setInterval("monthly")}
-            className={`px-5 py-1.5 rounded-full text-sm font-medium transition ${
+            disabled={checkoutState.kind==="loading"} onClick={() => setInterval("monthly")}
+            className={`px-3 sm:px-5 min-h-11 rounded-full text-sm font-medium transition ${
               interval === "monthly" ? "bg-ink text-paper-light" : "text-slate hover:text-ink"
             }`}
           >
@@ -136,19 +139,19 @@ function Plans() {
             type="button"
             role="tab"
             aria-selected={interval === "annual"}
-            onClick={() => setInterval("annual")}
-            className={`px-5 py-1.5 rounded-full text-sm font-medium transition flex items-center gap-2 ${
+            disabled={checkoutState.kind==="loading"} onClick={() => setInterval("annual")}
+            className={`px-3 sm:px-5 min-h-11 rounded-full text-sm font-medium transition flex items-center gap-2 ${
               interval === "annual" ? "bg-ink text-paper-light" : "text-slate hover:text-ink"
             }`}
           >
             Annual
-            <span className="text-xs font-mono text-terra">Save {ANNUAL_DISCOUNT_PERCENT}%</span>
+            <span className="text-xs font-mono underline underline-offset-2">Save {ANNUAL_DISCOUNT_PERCENT}%</span>
           </button>
         </div>
       </div>
 
       {/* THREE-CARD GRID — stacks on mobile, side-by-side on sm+ */}
-      <div className="grid sm:grid-cols-3 gap-6 mb-12">
+      <div className="grid lg:grid-cols-3 gap-6 mb-12">
         {/* FREE */}
         <div className="border border-rule rounded-3xl p-6 bg-paper-light flex flex-col">
           <p className="label mb-3">Free</p>
@@ -213,14 +216,14 @@ function Plans() {
           <button
             type="button"
             onClick={() => startCheckout("premium")}
-            disabled={isLoading("premium")}
+            disabled={checkoutState.kind==="loading"}
             className="btn w-full justify-center"
           >
             {isLoading("premium") ? "Opening checkout…" : "Get Premium →"}
           </button>
           {errorFor("premium") && (
             <p className="text-xs text-terra mt-2">
-              {errorFor("premium")}.{" "}
+              {errorFor("premium")}{" "}
               <a href="mailto:hello@pettranslator.ai" className="underline">
                 Email support
               </a>
@@ -264,14 +267,14 @@ function Plans() {
           <button
             type="button"
             onClick={() => startCheckout("pro")}
-            disabled={isLoading("pro")}
+            disabled={checkoutState.kind==="loading"}
             className="btn w-full justify-center"
           >
             {isLoading("pro") ? "Opening checkout…" : "Get Pro →"}
           </button>
           {errorFor("pro") && (
             <p className="text-xs text-terra mt-2">
-              {errorFor("pro")}.{" "}
+              {errorFor("pro")}{" "}
               <a href="mailto:hello@pettranslator.ai" className="underline">
                 Email support
               </a>

@@ -97,7 +97,7 @@ export function AuthSessionControls() {
       <button
         type="button"
         onClick={() => void signOut("manual")}
-        className="print:hidden fixed right-4 top-4 z-50 rounded-full border border-rule bg-paper-light/95 px-4 py-2 text-xs font-semibold text-slate shadow-sm backdrop-blur transition-colors hover:border-terra hover:text-terra"
+        className="session-exit print:hidden fixed right-4 top-4 z-50 rounded-full border border-rule bg-paper-light/95 px-4 py-2 text-xs font-semibold text-slate shadow-sm backdrop-blur transition-colors hover:border-terra hover:text-terra"
       >
         Sign out
       </button>

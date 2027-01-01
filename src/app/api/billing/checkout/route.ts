@@ -14,6 +14,15 @@ const APP_URL =
   process.env.NEXT_PUBLIC_APP_URL || "https://app.pettranslator.ai";
 
 export async function POST(req: NextRequest) {
+  try {
+    return await checkout(req);
+  } catch {
+    console.error("subscription_checkout_unavailable");
+    return NextResponse.json({error:"checkout_unavailable"},{status:503});
+  }
+}
+
+async function checkout(req: NextRequest) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -60,7 +69,12 @@ export async function POST(req: NextRequest) {
 
   const stripe = getStripe();
 
-  if (!customerId) {
+  if (customerId) {
+    const customer = await stripe.customers.retrieve(customerId);
+    if (customer.deleted || customer.metadata.supabase_user_id !== user.id) {
+      return NextResponse.json({error:"customer_unavailable"},{status:409});
+    }
+  } else {
     const customer = await stripe.customers.create({
       email: user.email ?? undefined,
       metadata: { supabase_user_id: user.id },
@@ -79,15 +93,15 @@ export async function POST(req: NextRequest) {
     // client_reference_id is the *primary* link from Stripe → our DB
     // for the webhook handler. Customer metadata is the backup.
     client_reference_id: user.id,
-    // Stripe Tax handles US sales-tax automatically when enabled in
-    // the dashboard. No-op if Tax is off.
+    // We pre-create the customer. Let Checkout save the address it collects for tax.
+    customer_update: { address: "auto" },
     automatic_tax: { enabled: true },
     // Let the customer apply discount codes at checkout (we may run
     // promos via Stripe Coupons later; cheap to enable now).
     allow_promotion_codes: true,
     // Where Stripe redirects after success/cancel.
     success_url: `${APP_URL}/dashboard?upgrade=success`,
-    cancel_url: `${APP_URL}/pricing?upgrade=cancelled`,
+    cancel_url: `${APP_URL}/pricing?upgrade=cancelled&intent=${tier}&interval=${interval}`,
     // Subscription-mode niceties
     subscription_data: {
       metadata: {
@@ -95,8 +109,9 @@ export async function POST(req: NextRequest) {
         ...(creatorPartner?.code ? { creator_ref: creatorPartner.code } : {}),
       },
     },
-  }, {idempotencyKey:["pt-sub",user.id,tier,interval,creatorPartner?.id ?? "direct",Math.floor(Date.now()/300000)].join("-")});
+  }, {idempotencyKey:["pt-sub-address",user.id,tier,interval,creatorPartner?.id ?? "direct",Math.floor(Date.now()/300000)].join("-")});
 
+  if (!session.url) throw new Error("missing_checkout_url");
   if (creatorPartner && session.id) {
     const { error: referralError } = await svc.from("creator_referrals").upsert(
       {

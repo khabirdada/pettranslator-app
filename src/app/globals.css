@@ -109,6 +109,8 @@ em { font-style: italic; }
   text-decoration: none;
   border: 0;
   border-radius: 999px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   cursor: pointer;
   transition: transform 200ms cubic-bezier(.2,.7,.3,1), background 200ms;
 }
@@ -152,3 +154,9 @@ em { font-style: italic; }
   }
 }
 .input::placeholder { color: var(--slate-soft); }
+@media screen and (max-width: 767px) {
+  main :is(h1,h2,h3,p,li,a,strong) { overflow-wrap: anywhere; }
+  main :is(input,select,textarea) { min-width: 0; max-width: 100%; }
+  body:has(.session-exit) main { padding-top: max(4.5rem, calc(3.5rem + env(safe-area-inset-top))); }
+  .session-exit { position: absolute; top: max(.75rem, env(safe-area-inset-top)); min-height: 44px; }
+}

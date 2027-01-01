@@ -48,12 +48,12 @@ function LoginForm() {
 
   if (status === "sent") {
     return (
-      <main className="mx-auto max-w-md px-6 py-20 sm:py-32 text-center">
+      <main className="mx-auto max-w-md px-4 py-8 sm:px-6 sm:py-20 text-center">
         <h1 className="mb-4 text-4xl">
           Check your <em className="text-terra">email</em>.
         </h1>
         <p className="text-slate">
-          We sent a magic link to <strong className="text-ink">{email}</strong>. Open the link in this same browser and profile. If your email app opens a different browser, copy the link here instead.
+          We sent a magic link to <strong className="text-ink wrap-anywhere">{email}</strong>. Open the link in this same browser and profile. If your email app opens a different browser, copy the link here instead.
         </p>
         <p className="label mt-10">Didn&apos;t arrive? Check spam, or try again in a minute.</p>
         <button className="btn btn-light mt-4" onClick={() => setStatus("idle")}>Resend or change email</button>
@@ -62,12 +62,12 @@ function LoginForm() {
   }
 
   return (
-    <main className="mx-auto max-w-md px-6 py-20 sm:py-32">
+    <main className="mx-auto max-w-md px-4 py-8 sm:px-6 sm:py-20">
       <p className="label mb-4">§ Sign in</p>
       <h1 className="mb-3 text-4xl">
         Sign in or create a free account
       </h1>
-      <p className="text-slate mb-10">
+      <p className="text-slate mb-5">
         Enter your email. We&apos;ll send a one-click magic link. No password to remember.
       </p>
 
@@ -92,7 +92,6 @@ function LoginForm() {
             required
             inputMode="email"
             autoComplete="email"
-            autoFocus
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="your@email.com"
