@@ -8,6 +8,7 @@
 import Link from "next/link";
 import { canReadBlog } from "@/lib/blog-report";
 import { reviewedResult } from "@/lib/ai/guardrails";
+import { FREE_LIFETIME_LIMIT } from "@/lib/ratelimit";
 import BillingButton from "@/components/BillingButton";
 import { allowanceWindow } from "@/lib/allowance";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -68,9 +69,17 @@ export default async function DashboardPage({
       .select("id, name, species, photo_path")
       .order("created_at", { ascending: true }),
     supabase.from("profiles")
-      .select("subscription_status,subscription_tier,current_period_start,current_period_end,cancel_at_period_end,stripe_customer_id")
+      .select("is_tester,tester_expires_at,subscription_status,subscription_tier,current_period_start,current_period_end,cancel_at_period_end,stripe_customer_id")
       .eq("id",user?.id).maybeSingle(),
   ]);
+
+  let remaining: number | null = null;
+  const tester = plan?.is_tester && (!plan.tester_expires_at || Date.parse(plan.tester_expires_at)>end);
+  if (user && plan?.subscription_status==="free" && !tester) {
+    const {count,error}=await supabase.from("analyses").select("id",{count:"exact",head:true})
+      .eq("guest_preview",false).eq("user_id",user.id).in("status",["processing","complete","refused"]);
+    if (!error && count!==null) remaining=Math.max(0,FREE_LIFETIME_LIMIT-count);
+  }
 
   for (const row of [...(weekly ?? []), ...(recent ?? [])]) {
     if (row.result_json) row.result_json = reviewedResult(row.result_json);
@@ -137,9 +146,14 @@ export default async function DashboardPage({
         Link a report to your pet to keep a private journal and compare observations.
       </p>
 
+      {remaining!==null && <aside className="mb-5 border-l-2 border-terra pl-4">
+        <strong>{remaining} of {FREE_LIFETIME_LIMIT} free analyses left</strong>
+        {remaining<FREE_LIFETIME_LIMIT && <p className="mt-1 text-sm">Premium includes 30 analyses per month and PDF exports.{" "}
+          {remaining>0 && <Link className="underline" href="/pricing?intent=premium&interval=monthly">See Premium · $4.99/month</Link>}</p>}
+      </aside>}
       <div className="flex flex-col sm:flex-row gap-3 mb-8">
-        <Link href="/analyze" className="btn w-full sm:w-auto justify-center">
-          New analysis →
+        <Link href={remaining===0?"/pricing?intent=premium&interval=monthly":"/analyze"} className="btn w-full sm:w-auto justify-center">
+          {remaining===0?"See Premium · $4.99/month":"New analysis →"}
         </Link>
         <Link href="/pets" className="btn btn-light w-full sm:w-auto justify-center">
           Manage pets

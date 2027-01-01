@@ -46,10 +46,23 @@ export async function POST(req: NextRequest) {
     const seen = await svc.from("stripe_webhook_events").select("id").eq("id",event.id).maybeSingle();
     if (seen.data) return NextResponse.json({received:true,deduped:true});
     switch (event.type) {
+      case "checkout.session.expired": {
+        const session=event.data.object as Stripe.Checkout.Session;
+        if (session.mode==="subscription" && session.payment_status==="unpaid" && session.status==="expired") {
+          await svc.from("blog_checkout_attempts").update({outcome:"expired"})
+            .eq("session_id",session.id).eq("outcome","open").throwOnError();
+        }
+        break;
+      }
+      case "checkout.session.async_payment_succeeded":
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.metadata?.kind==="single_pdf") await fulfillPdf(session);
-        else if (session.mode==="subscription") await handleCheckoutCompleted(svc, session);
+        else if (session.mode==="subscription") {
+          await handleCheckoutCompleted(svc, session);
+          await svc.from("blog_checkout_attempts").update({outcome:"complete"})
+            .eq("session_id",session.id).throwOnError();
+        }
         break;
       }
       case "customer.subscription.created":

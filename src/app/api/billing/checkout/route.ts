@@ -112,6 +112,21 @@ async function checkout(req: NextRequest) {
   }, {idempotencyKey:["pt-sub-address",user.id,tier,interval,creatorPartner?.id ?? "direct",Math.floor(Date.now()/300000)].join("-")});
 
   if (!session.url) throw new Error("missing_checkout_url");
+  // A reporting outage must not block checkout. Retries keep the original session.
+  try {
+    const {data:source,error} = await svc.from("blog_sticky_clicks").select("id")
+      .eq("user_id",user.id).abortSignal(AbortSignal.timeout(1200)).maybeSingle();
+    if (error) throw error;
+    if (source) {
+      const {error:saveError}=await svc.from("blog_checkout_attempts").upsert({
+        session_id:session.id,user_id:user.id,
+        started_at:new Date(session.created*1000).toISOString(),
+        expires_at:new Date(session.expires_at*1000).toISOString()
+      },{onConflict:"session_id",ignoreDuplicates:true}).abortSignal(AbortSignal.timeout(1200));
+      if (saveError) throw saveError;
+    }
+  } catch { console.warn("blog_checkout_start_unavailable"); }
+
   if (creatorPartner && session.id) {
     const { error: referralError } = await svc.from("creator_referrals").upsert(
       {

@@ -46,11 +46,12 @@ test("duplicate transfer cannot attach to another account",async()=>{
 test("paid starts require a paid subscription, customer match and positive amount",async()=>{
   process.env.STRIPE_WEBHOOK_SECRET="test";
   const writes=new Set();
-  let session;
-  const db={from:table=>({select(){return this},eq(){return this},maybeSingle(){return {data:table==="profiles"&&session.customer==="cus"?{id:"user"}:null}},
+  const updates=[];
+  let session,type="checkout.session.completed";
+  const db={from:table=>({update(row){if(table==="blog_checkout_attempts")updates.push(row.outcome);return this},throwOnError(){},select(){return this},eq(){return this},maybeSingle(){return {data:table==="profiles"&&session.customer==="cus"?{id:"user"}:null}},
     upsert(row){if(table==="subscription_checkouts") writes.add(row.session_id);return {throwOnError(){}}}})};
   const api=load("billing/webhook",{"@/lib/supabase/server":{createServiceClient:()=>db},
-    "@/lib/stripe":{getStripe:()=>({webhooks:{constructEvent:()=>({id:"evt",type:"checkout.session.completed",data:{object:session}})}})}});
+    "@/lib/stripe":{getStripe:()=>({webhooks:{constructEvent:()=>({id:"evt",type,data:{object:session}})}})}});
   const good={id:"test",mode:"subscription",payment_status:"paid",currency:"usd",customer:"cus",subscription:"sub",amount_total:499,client_reference_id:"user"};
   const run=async patch=>{session={...good,...patch};return (await api.POST({headers:{get:()=>"sig"},text:async()=>"body"})).status};
   for (const patch of [{payment_status:"unpaid"},{amount_total:0},{currency:"eur"},{subscription:null}]) await run(patch);
@@ -59,4 +60,16 @@ test("paid starts require a paid subscription, customer match and positive amoun
   assert.equal(await run({}),200);
   await run({});
   assert.equal(writes.size,1);
+  updates.length=0;
+  type="checkout.session.expired";
+  await run({status:"expired"});
+  await run({status:"open",payment_status:"unpaid"});
+  await run({status:"expired",payment_status:"unpaid",mode:"payment"});
+  assert.deepEqual(updates,[]);
+  await run({status:"expired",payment_status:"unpaid"});
+  assert.deepEqual(updates,["expired"]);
+  type="checkout.session.async_payment_succeeded";
+  await run({id:"delayed"});
+  assert.deepEqual(updates,["expired","complete"]);
+  assert.equal(writes.size,2);
 });

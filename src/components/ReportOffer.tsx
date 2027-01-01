@@ -25,6 +25,10 @@ export default function ReportOffer({id}:{id:string}) {
     <p>Download this report as a PDF for $2.99 plus applicable tax. Pay once, with no subscription. Reading it here stays free.</p>
     <button type="button" className="btn" onClick={buy} disabled={busy}>{busy?"Checking payment…":"Get this PDF · $2.99"}</button>
     {message && <p role="alert">{message}</p>}
-    <p className="text-sm">Need regular reports? <a className="underline" href="/pricing?intent=premium&interval=monthly" onClick={()=>track("upgrade_click",{tier:"premium",source:"report"})}>Premium includes 30 analyses a month and PDF exports for $4.99/month.</a></p>
+    <div className="border-t border-rule pt-4 space-y-2">
+      <h3 className="text-xl">Comparing changes over time?</h3>
+      <p className="text-sm">Premium includes 30 analyses each month and PDF exports. You don’t need to buy this PDF separately.</p>
+      <a className="btn btn-light" href="/pricing?intent=premium&interval=monthly" onClick={()=>track("upgrade_click",{tier:"premium",source:"report"})}>See Premium · $4.99/month</a>
+    </div>
   </aside>;
 }

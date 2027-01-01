@@ -14,10 +14,10 @@ export default async function BlogConversions({searchParams}: { searchParams: Pr
 
   const {days} = await searchParams;
   const period = days==="7" || days==="30" ? days : "";
-  const {data,error} = await createServiceClient().from("blog_conversion_totals").select("*");
+  const {data,error} = await createServiceClient().rpc("blog_funnel",{p_days:Number(period)});
   if (error || !data) return <main className="mx-auto max-w-xl py-16 px-5">
     <h1>Blog conversions unavailable</h1>
     <p>We couldn’t read the totals. <a className="underline" href="/dashboard/blog-conversions">Try again</a></p>
   </main>;
-  return <Report rows={reportRows(inventory,data,period)} period={period} updated={new Date().toISOString().slice(0,16).replace("T"," ")}/>;
+  return <Report rows={reportRows(inventory,data)} period={period} updated={new Date().toISOString().slice(0,16).replace("T"," ")}/>;
 }

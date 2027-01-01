@@ -63,10 +63,29 @@ test("private owner gate rejects visitors and ordinary verified users; windows k
   assert.equal(canReadBlog(null),false);
   assert.equal(canReadBlog(account),false);
   assert.equal(destination("/dashboard/blog-conversions"),"/dashboard/blog-conversions");
-  const counts=[{article_slug:slug,clicks:5,signups:2,paid:1,clicks7:1,signups7:1,paid7:0}];
-  const all=reportRows(inventory,counts,"");
+  const a={article_slug:slug,variant:"a",views:4,clicked_views:2,clicks:5,signups:2,analyzed:1,checkouts:2,abandoned:1,paid:1};
+  const b={...a,variant:"b",views:6,paid:0};
+  const all=reportRows(inventory,[a,b]);
   assert.equal(all[0].paid,1);
+  assert.equal(all[0].views,10);
+  assert.equal(all[0].clicked_views,4);
+  assert.equal(all[0].clicks,10);
+  assert.equal(all[0].a.paid,1);
+  assert.equal(all[0].b.paid,0);
   assert.equal(all[1].clicks,0);
-  assert.equal(reportRows(inventory,counts,"7")[0].paid,0);
   assert.equal(all.length,new Set(inventory.map(r=>r.slug)).size);
+});
+
+test("article views require the blog origin, a known article, UUID, valid arm and no opt-out",async()=>{
+  const writes=[];
+  const db={from:()=>({upsert(r,options){writes.push([r,options]);return this},abortSignal:()=>({})})};
+  const {POST}=load("app/api/blog-view/route",{"@/lib/supabase/server":{createServiceClient:()=>db}});
+  const view=randomUUID();
+  const send=(params={},more={})=>POST(new next.NextRequest(origin+"/api/blog-view?"+new URLSearchParams({article:slug,view,variant:"b",...params}),
+    {method:"POST",headers:{origin:"https://pettranslator.ai",...more}}));
+  for(const extra of [{origin:"null"},{dnt:"1"},{"sec-gpc":"1"},{"user-agent":"Googlebot"}]) await send({},extra);
+  for(const params of [{variant:"c"},{view:"123"},{article:"fake"}]) await send(params);
+  assert.equal(writes.length,0);
+  assert.equal((await send()).status,204);
+  assert.deepEqual(writes,[[{id:view,article_slug:slug,variant:"b"},{onConflict:"id",ignoreDuplicates:true}]]);
 });

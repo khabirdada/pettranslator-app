@@ -466,7 +466,7 @@ export default function AnalyzePage() {
             <p className="text-sm text-ink leading-relaxed mb-4">{state.message}</p>
             {state.upgradeUrl && (
               <a href={state.upgradeUrl} className="btn">
-                {state.tier === "free" ? "Upgrade to Premium →" : "See your options →"}
+                {state.tier === "free" ? "See Premium · $4.99/month" : "Check my reset date"}
               </a>
             )}
           </div>

@@ -7,15 +7,14 @@ export function canReadBlog(user: { id: string; email_confirmed_at?: string } | 
 }
 
 type Article = { slug:string; title:string; subject:string };
-type Totals = {article_slug:string} & Record<`${"clicks"|"signups"|"paid"}${""|"7"|"30"}`,number>;
+export const metrics = ["views","clicked_views","clicks","signups","analyzed","checkouts","abandoned","paid"] as const;
+export type Counts = Record<typeof metrics[number],number>;
+type Bucket = Counts & {article_slug:string; variant:string};
 
-export function reportRows(articles: Article[], totals: Totals[], period: ""|"7"|"30") {
-  const map = new Map(totals.map(row=>[row.article_slug,row]));
+export function reportRows(articles: Article[], totals: Bucket[]) {
+  const sum=(rows:Bucket[])=>Object.fromEntries(metrics.map(k=>[k,rows.reduce((n,row)=>n+row[k],0)])) as Counts;
   return articles.map(article=>{
-    const row=map.get(article.slug);
-    const clicks=row?.[`clicks${period}`] ?? 0;
-    const signups=row?.[`signups${period}`] ?? 0;
-    const paid=row?.[`paid${period}`] ?? 0;
-    return {...article,clicks,signups,paid};
+    const rows=totals.filter(row=>row.article_slug===article.slug);
+    return {...article,...sum(rows),a:sum(rows.filter(r=>r.variant==="a")),b:sum(rows.filter(r=>r.variant==="b"))};
   });
 }

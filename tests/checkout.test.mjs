@@ -8,9 +8,9 @@ test("subscription checkout keeps Stripe Tax on and preserves the selected plan"
  const source=readFileSync("src/app/api/billing/checkout/route.ts","utf8");
  const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  let owner="owner", existing=null, calls=0;
- const requests=[];
+ const requests=[],attempts=[];
  const db={from(){return this},update(){return this},select(){return this},eq(){return this},throwOnError(){return this},
-   maybeSingle(){return {data:{stripe_customer_id:existing}}},upsert(){return {error:null}}};
+   maybeSingle(){return {data:{stripe_customer_id:existing}}},abortSignal(){return this},upsert(row){attempts.push(row);return {error:null}}};
  const stripe={customers:{create:()=>({id:"cus1"}),retrieve:()=>({id:"cus1",metadata:{supabase_user_id:owner}})},
    checkout:{sessions:{create(args){requests.push(args);return {id:"cs_test_demo",url:"https://checkout.stripe.com/",created:1800000000,expires_at:1800086400}}}}};
  const dependencies={"next/server":{NextResponse},"@/lib/stripe":{getStripe:()=>stripe,tierToPriceId:()=>"price_demo"},
@@ -30,4 +30,7 @@ test("subscription checkout keeps Stripe Tax on and preserves the selected plan"
  owner="other";
  assert.equal((await send()).status,409);
  assert.equal(requests.length,2);
+ assert.equal(attempts.length,2);
+ assert.equal(attempts[0].session_id,"cs_test_demo");
+ assert.equal(attempts[0].user_id,"owner");
 });

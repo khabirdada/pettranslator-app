@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
-import { CLICK_COOKIE, WINDOW_SECONDS, isBlogVisit, optedOut } from "@/lib/blog-click";
+import { CLICK_COOKIE, WINDOW_SECONDS, isBlogVisit, optedOut, exposure } from "@/lib/blog-click";
 import inventory from "@/lib/blog-articles.json";
 
 const articles = new Set(inventory.map(row => row.slug));
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   let id = "";
   try {
     const { data, error } = await createServiceClient().from("blog_sticky_clicks")
-      .insert({article_slug: slug}).select("id").abortSignal(AbortSignal.timeout(2000)).single();
+      .insert({article_slug: slug,...exposure(request.nextUrl.searchParams)}).select("id").abortSignal(AbortSignal.timeout(2000)).single();
     if (error) throw error;
     id = data.id;
   } catch { console.warn("blog_click_unavailable"); }

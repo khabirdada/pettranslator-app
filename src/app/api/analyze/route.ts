@@ -127,12 +127,8 @@ export async function POST(req: NextRequest) {
         cap: rl.cap,
         currentCount: rl.currentCount,
         resetsAt: rl.resetsAt,
-        // Free-tier exhaustion AND monthly cap both route to /pricing
-        // (the latter for future Power-tier upsell).
-        upgradeUrl:
-          rl.tier === "free" || rl.reason === "monthly_limit_reached"
-            ? "/pricing"
-            : null,
+        upgradeUrl: rl.reason==="free_quota_exhausted" ? "/pricing?intent=premium&interval=monthly"
+          : rl.reason==="monthly_limit_reached" ? "/dashboard" : null,
       },
       { status: 402 },
     );
